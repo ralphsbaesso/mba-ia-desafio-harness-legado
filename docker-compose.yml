@@ -1,3 +1,6 @@
+# Um Postgres por cópia. Sem porta fixa nem variável: rode sempre com `-p <identidade da cópia>`
+# (node scripts/lib/identidade.mjs). Container e volume levam o nome do projeto do Compose, e a
+# porta do host é escolhida pelo Docker, só em 127.0.0.1; leia com `docker compose -p <id> port db 5432`.
 services:
   db:
     image: postgres:16
@@ -6,9 +9,16 @@ services:
       POSTGRES_PASSWORD: balcao
       POSTGRES_DB: balcao
     ports:
-      - "5432:5432"
+      - "127.0.0.1::5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: na primeira inicialização a imagem sobe um servidor temporário só no socket Unix;
+      # sem -h, o pg_isready daria "pronto" para ele, antes do banco definitivo.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "balcao", "-d", "balcao"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
 
 volumes:
   pgdata:

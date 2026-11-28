@@ -25,3 +25,16 @@ Decisões tomadas durante as tarefas sem previsão explícita na spec, e suspeit
 
 - `TRIAGE_INTERVAL_MS=0` e valores acima de 2^31-1 são aceitos, como no legado: o timer do Node trata o primeiro como laço contínuo e o segundo como 1 ms. Limitar a faixa mudaria o que o legado aceitava; fica para decisão.
 - `WEB_ORIGIN` com `*` misturado a outras origens (`*,http://a`) passa na validação, mas dentro de uma lista o `*` não libera nada. Só `*` sozinho vale como "qualquer origem". A subida nunca gera esse formato.
+
+## Tarefa 03 — Isolamento por cópia (armadilhas para quem vem depois)
+
+1. **A porta do banco muda a cada recriação do container** (`127.0.0.1::5432`). A subida lê `docker compose port db 5432` depois de cada `up --wait` e só então grava `.balcao/env` (uma vez, com as três portas); nunca reaproveita a porta do banco gravada.
+2. **`docker compose` sempre com `-p <identidade> -f <raiz>/docker-compose.yml`.** Sem `-p`, o projeto vira o nome da pasta e pode colidir com outra cópia de mesmo nome; sem `-f`, rodar de uma subpasta procura o compose no lugar errado.
+3. **O arquivo de ambiente só é lido por `scripts/lib/ambiente.mjs`** (`executar`, `obter`) e pelo `--ambiente` do lançador. Formato `CHAVE=<string JSON>`; não é feito para `source` do bash nem `--env-file`.
+4. **`OPENAI_API_KEY` vai vazia e `AI_MODE=fake` fixo.** Exportada vazia, a chave impede que um `api/.env` antigo injete uma (a config só preenche variável ausente). `JWT_SECRET=dev-secret` é igual em todas as cópias: token de uma vale na outra.
+5. **Dono da trava é quem chama:** passe `--pid $$` e libere num `trap ... EXIT`. `processo.mjs iniciar/parar` pressupõem a trava nas mãos de quem chama. Leitura inconclusiva do `ps` conta como trava ocupada; pasta `lock` sem dono só é tratada como lixo após 30 s.
+6. **Horário de início:** lido com `LC_ALL=C TZ=UTC ps -o lstart=` (sem fixar idioma e fuso, a mesma leitura sai "sex nov 27" ou "Fri Nov 27", e com horas diferentes conforme o `TZ` de quem chama) e comparado como data UTC, com tolerância de 2 s. Falha do `ps` nunca é tratada como "PID inexistente": o encerramento falha e mantém o registro.
+7. **Zumbi conta como grupo vivo (não tratado).** Em ambiente sem init que recolha órfãos (container sem `--init`, por exemplo), um líder morto e não recolhido mantém `kill -0` no grupo respondendo; o encerramento esgota o prazo, manda SIGKILL e falha dizendo que o grupo não morre.
+8. **README legado e `api/.env.example` ainda falam em `localhost:5432`.** Com o compose novo, `docker compose up -d` sem `-p` sobe o banco em porta aleatória; o passo a passo antigo deixa de funcionar até as tarefas 04 e 17.
+9. **asdf:** nesta máquina o `node` é shim do asdf e só funciona dentro de uma pasta com `.tool-versions` (ou com `ASDF_NODEJS_VERSION=22.23.5`). Processos lançados com `cwd` fora da cópia falham com "No version is set for command node". Nos testes, os CLIs são chamados com `process.execPath` por isso.
+10. **Testes de `scripts/lib/`:** `node --test scripts/lib/*.test.mjs` (ou `cd scripts/lib && node --test`). No Node 22, `node --test scripts/lib/` não aceita pasta e falha com "Cannot find module".

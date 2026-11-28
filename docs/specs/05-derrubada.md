@@ -6,8 +6,9 @@
 
 ## Requisitos
 
+0. Pega a trava da cópia antes de parar qualquer coisa (spec 03, requisito 2b) e a solta ao final. Se a trava é de outra execução viva (uma subida em andamento), falha com mensagem clara e código diferente de zero: é a única exceção à idempotência do requisito 6. Sem `.balcao/`, não há processo registrado: a derrubada só remove o container e não deixa pasta de estado nova para trás.
 1. Encerra API, worker e front da cópia, incluindo processos filhos, mandando o sinal para o grupo de processos gravado em `.balcao/` (spec 03, requisito 6). Tenta encerramento limpo (`SIGTERM`) e só força (`SIGKILL`) o que não sair no prazo.
-2. Antes de matar, confere que o PID gravado ainda é o processo que a subida iniciou: o horário de início atual (`ps -o lstart= -p <pid>`) tem de ser igual ao gravado. Se o PID existe com outro horário, o número foi reutilizado por um processo alheio: a derrubada não o toca e só limpa o registro. Se o PID não existe mais mas o grupo ainda tem processo vivo, o grupo é encerrado.
+2. Antes de matar, confere que o PID gravado ainda é o processo que a subida iniciou: o horário de início atual (`ps -o lstart= -p <pid>`) tem de ser o gravado, com tolerância de 2 s (o valor pode oscilar 1 s após ajuste de relógio). Se o PID existe com outro horário, o número foi reutilizado por um processo alheio: a derrubada não o toca e só limpa o registro. Se o PID não existe mais mas o grupo ainda tem processo vivo, o grupo é encerrado.
 3. Para e remove o container Postgres da cópia (`docker compose -p <identidade> down`). A identidade é recalculada a partir do caminho, e o compose não depende de variável: funciona mesmo que `.balcao/` tenha sido apagada.
 4. **Preserva os dados por padrão:** o volume do banco, os anexos e as portas gravadas ficam, para que a próxima subida continue de onde parou.
 5. Com `--purge`, remove também o volume do banco (`down -v`) e, só depois, a pasta `.balcao/` (anexos, logs e estado).
