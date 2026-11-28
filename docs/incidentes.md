@@ -1,0 +1,319 @@
+# Registro de incidentes
+
+Erros reais cometidos pelos agentes durante este trabalho (o agente que implementava cada tarefa,
+o orquestrador que distribuía as tarefas e as revisões) e a mudança no harness que barra ou evita a
+repetição. "Tarefa NN" é a de `docs/tasks/done/NN-*.md`. Cada entrada traz **O que aconteceu** (quem
+errou, o sintoma e como foi percebido), **Mudança no harness** (o arquivo e o trecho que impede a
+repetição) e **Commit** (o hash e o arquivo-chave, que `git show --stat <hash>` lista). Quando o erro
+foi pego por um gate que já existia, a mudança é esse gate e o commit é o que o criou: ali o harness
+funcionou, não mudou.
+
+**Regra para o futuro:** todo erro novo de agente vira uma entrada aqui, com a mudança no harness e o
+hash do commit dela. A entrada é escrita num commit posterior ao da mudança, porque um commit não pode
+citar o próprio hash. O histórico citado não é reescrito (sem rebase, squash nem amend). Erro sem
+mudança no harness não entra como incidente fechado: vai para a última seção. Nada confere
+automaticamente que o hash contém o arquivo citado; a conferência é manual (ver
+[pontos-em-aberto.md](pontos-em-aberto.md), Gates, item 4).
+
+Tipo: **barreira nova** (gate, guarda, teste ou correção de script criada por causa do erro), **gate
+preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, sem nada que barre).
+
+| ID | Título | Categoria | Commit | Arquivo-chave | Tipo |
+|---|---|---|---|---|---|
+| I-01 | Falha do `ps` lida como processo morto | dado/sessão | `0282d08` | `scripts/lib/processo.mjs` | barreira nova |
+| I-02 | `--purge` agindo na raiz Git de outro clone | dado/sessão | `da53319` | `scripts/lib/comum.sh` | barreira nova |
+| I-03 | `--purge` sem aviso e resumo dizendo "apagada" | dado/sessão | `da53319` | `scripts/down.sh` | barreira nova |
+| I-04 | "Derrubar" sugerindo `down -v` | dado/sessão | `da53319` | `scripts/up.sh` | barreira nova |
+| I-05 | Processo órfão em Ctrl-C | dado/sessão | `4aac6ab` | `scripts/up.sh` | barreira nova |
+| I-06 | Hook sem bit de execução | gate que escapa | `5e60eaf` | `scripts/up.sh` | barreira nova |
+| I-07 | Busca de órfãos casando por prefixo | dado/sessão | `a7bd072` | `scripts/down.sh` | barreira nova |
+| I-08 | Escapes de G1/G2 por comentário, `.d.ts`, pasta com ponto | gate que escapa | `27a8b3e` | `api/eslint.config.mjs` | barreira nova |
+| I-09 | Arquivo de teste todo pulado passando em G3 | gate que escapa | `27a8b3e` | `scripts/gates/vitest.mjs` | barreira nova |
+| I-10 | `exclude` do depcruise apagando pacotes do grafo | gate que escapa | `13de6c1` | `api/.dependency-cruiser.cjs` | barreira nova |
+| I-11 | G6 escapando por `extends Express.*`; G5 acusando `declare global` | gate que escapa / gate falso | `13de6c1` | `scripts/gates/plugin-eslint.mjs` | barreira nova |
+| I-12 | Tag `@public` escondendo export do knip | gate que escapa | `a7a723e` | `scripts/gates/plugin-eslint.mjs` | barreira nova |
+| I-13 | Teste da config do knip como lista negra | gate que escapa | `a7a723e` | `scripts/gates/coletores.test.mjs` | barreira nova |
+| I-14 | Coletor pendurado derrubando os gates | gate quebrado | `86417c7` | `scripts/gates/executar.mjs` | barreira nova |
+| I-15 | R5 presa ao nome do arquivo; R4 sem `npm run` | gate que escapa | `86417c7` | `api/.dependency-cruiser.cjs` | barreira nova |
+| I-16 | Guarda de cobertura muda com `GIT_DIR` herdado | gate que escapa | `5e60eaf` | `scripts/gates/comum.mjs` | barreira nova |
+| I-17 | Testes de integração quebrados, avisados pelo G1 | código do agente | `27a8b3e` | `scripts/gates/verificacoes.mjs` | gate preexistente |
+| I-18 | Export de tipo sem uso, acusado pelo G10 | código do agente | `a7a723e` | `scripts/gates/knip.mjs` | gate preexistente |
+| I-19 | Primeira versão do `AGENTS.md` barrada pela R4 | documento | `86417c7` | `scripts/gates/agents-md.mjs` | gate preexistente |
+| I-20 | Dois revisores plantando na mesma cópia (tarefa 06) | processo | `27a8b3e` | `scripts/gates.sh` | barreira nova |
+| I-21 | Dois revisores escrevendo na mesma cópia (tarefa 13) | processo | `86417c7` | `docs/gates.md` | só aviso |
+
+## Modelo de entrada
+
+```markdown
+### I-NN · <título curto>
+
+- **O que aconteceu:** <quem errou (o agente da tarefa NN, ou o orquestrador)>, <o erro e o sintoma>.
+  <Como foi percebido: gate, hook, teste, revisão de QA, verificação manual>.
+- **Mudança no harness:** `<arquivo>`: <o trecho que barra ou evita a repetição>. <Tipo: barreira
+  nova, gate preexistente ou só aviso>.
+- **Commit:** `<hash>` · `<arquivo-chave, listado por git show --stat <hash>>`
+```
+
+## Ambiente
+
+### I-01 · Falha do `ps` lida como "processo não existe"
+
+- **O que aconteceu:** o agente da tarefa 03 fez `horarioDeInicio` tratar qualquer falha do `ps` como
+  PID inexistente; assim, `parar` classificava um processo vivo como alheio e apagava o registro,
+  deixando-o órfão. Pego pela revisão de QA (S-01/A-01).
+- **Mudança no harness:** `scripts/lib/processo.mjs`: só `ps` com saída 1 e nada impresso significa
+  "não existe"; qualquer outra falha lança erro ("Falha do próprio ps é erro"). O teste
+  `scripts/lib/processo.test.mjs` ("registro sem horário de início, ou com ps falhando, não vira
+  \"alheio\" e é mantido") barra a volta do comportamento.
+- **Commit:** `0282d08` · `scripts/lib/processo.mjs`
+
+### I-02 · `--purge` agindo na raiz Git de outro clone
+
+- **O que aconteceu:** o agente da tarefa 05 deixou `down.sh` e `up.sh` aceitarem qualquer raiz que o
+  Git devolvesse: numa cópia sem `.git` próprio dentro de outro clone, `down.sh --purge` apagaria o
+  banco do clone de fora. Pego pela revisão de QA (A-01).
+- **Mudança no harness:** `scripts/lib/comum.sh`: "A raiz do Git tem de ser a pasta pai de scripts/";
+  se a raiz encontrada for outra, os scripts param com erro antes de agir.
+- **Commit:** `da53319` · `scripts/lib/comum.sh`
+
+### I-03 · `--purge` sem aviso prévio e resumo dizendo "apagada"
+
+- **O que aconteceu:** o agente da tarefa 05 fez o `--purge` apagar sem avisar antes, e o resumo dizia
+  "apagada" mesmo quando o `rmdir` da pasta de estado falhava. Pego pela revisão de QA.
+- **Mudança no harness:** `scripts/down.sh`: antes de apagar, avisa "ATENÇÃO: --purge apaga de forma
+  IRREVERSÍVEL: <volume>; <pasta de estado>"; só diz "apagada" se o `rmdir` deu certo (senão, "esvaziada,
+  mas não removida"), e confere o volume depois do `down -v` (estado `sobrou` vira saída 1).
+- **Commit:** `da53319` · `scripts/down.sh`
+
+### I-04 · "Derrubar" sugerindo `down -v`
+
+- **O que aconteceu:** o resumo do `up.sh` escrito pelo agente da tarefa 04 sugeria, sob "Derrubar",
+  `docker compose ... down -v`, que apaga o banco. Pego pela revisão de QA (U-01).
+- **Mudança no harness:** `scripts/up.sh`: o resumo passa a dizer "Derrubar: ./scripts/down.sh
+  (preserva banco e anexos; --purge apaga tudo)". O `down -v` só aparece na mensagem de subida
+  interrompida, sob "Só se quiser recomeçar do zero, isto apaga o banco desta cópia". No commit da
+  tarefa 04 (`4aac6ab`) a linha já apontava para `./scripts/down.sh`, que só passou a existir, com a
+  descrição atual da linha, no commit citado.
+- **Commit:** `da53319` · `scripts/up.sh`
+
+### I-05 · Processo órfão em Ctrl-C
+
+- **O que aconteceu:** o agente da tarefa 04 fez a limpeza do Ctrl-C parar só o que estava em
+  `$INICIADOS`; um processo lançado na janela do `--aguardar` ficava órfão. Pego pela revisão de QA
+  (S-01/A-01).
+- **Mudança no harness:** `scripts/up.sh`: o `trap` de saída (`ao_sair`) chama
+  `processo.mjs parar --todos`, que encerra tudo o que está registrado da cópia, não só uma lista local.
+- **Commit:** `4aac6ab` · `scripts/up.sh`
+
+### I-06 · Hook sem bit de execução e a subida dizendo "hook ativo"
+
+- **O que aconteceu:** na tarefa 14, o agente não tratou o hook sem bit de execução, que o Git ignora em
+  silêncio, enquanto `up.sh` anunciava o hook como ativo. Pego por plantio do revisor de QA (A-01).
+- **Mudança no harness:** `scripts/up.sh`: confere o bit de `.githooks/pre-commit`, repõe com
+  `chmod +x` e avisa, e falha ("sem ele o Git ignora o hook") se não conseguir.
+- **Commit:** `5e60eaf` · `scripts/up.sh`
+
+### I-07 · Busca de processos órfãos casando por prefixo
+
+- **O que aconteceu:** o comando para achar processos de uma cópia sem `.balcao/`
+  (`ps ... | grep -F "<raiz>"`) casa por prefixo: procurar `/x/balcao` lista também `/x/balcao-feature`,
+  e o `kill` do grupo atingiria outra cópia. O agente da tarefa 15 o escreveu assim, e o mesmo comando
+  estava na mensagem do `down.sh` desde a tarefa 05; notado na tarefa 15.
+- **Mudança no harness:** `scripts/down.sh`: a mensagem passa a ser `grep -F "$RAIZ/"`, com a linha "a
+  barra final evita pegar pastas de nome parecido"; `docs/ambiente.md` (seção "Solução de problemas")
+  dá o comando com `"<raiz>/"` e explica a barra final.
+- **Commit:** `a7bd072` · `scripts/down.sh`
+
+## Gates
+
+### I-08 · Escapes de G1 e G2 por comentário, `.d.ts` e pasta com ponto
+
+- **O que aconteceu:** os gates da primeira versão do agente da tarefa 06 deixavam passar
+  `eslint-disable` (G2), `@ts-nocheck`/`@ts-ignore` (G1), erro de tipo em `.d.ts` (por `skipLibCheck`)
+  e arquivo em pasta iniciada por ponto. Passavam no kit do repositório; caíram nas cerca de 60
+  variações plantadas pelo revisor de QA.
+- **Mudança no harness:** `api/eslint.config.mjs` e `web/eslint.config.mjs`:
+  `linterOptions: { noInlineConfig: true }`; `scripts/gates/regras-eslint.mjs`: `ban-ts-comment` mapeado
+  para `G1`; `api/tsconfig.dts.json`: segunda passada com `skipLibCheck: false` para `.d.ts`, `.d.mts` e
+  `.d.cts`; `api/tsconfig.json`: `include` com `src/**/.*`; `scripts/gates/comum.mjs`: `foraDaAnalise`,
+  a guarda de cobertura (arquivo de `src` que a ferramenta não analisou vira violação).
+- **Commit:** `27a8b3e` · `api/eslint.config.mjs`
+
+### I-09 · Arquivo de teste inteiro pulado passando em G3
+
+- **O que aconteceu:** na segunda rodada da tarefa 06, o agente tratou "não falhou" como "passou": um
+  arquivo de teste com tudo pulado (`describe.skip` com `describe.only`) passava em G3. Pego por plantio
+  do revisor de QA.
+- **Mudança no harness:** `scripts/gates/vitest.mjs`: arquivo em que nenhum teste rodou vira violação
+  ("nenhum teste executado neste arquivo (todos pulados ou todo)"); fixture
+  `scripts/gates/fixtures/vitest-pulados.json`.
+- **Commit:** `27a8b3e` · `scripts/gates/vitest.mjs`
+
+### I-10 · `exclude` do depcruise apagando pacotes do grafo
+
+- **O que aconteceu:** o agente da tarefa 07 pôs `node_modules` no `exclude` do dependency-cruiser, o que
+  tirou express, openai e prisma do grafo sem erro nenhum: o G7 do legado sumia. O próprio agente
+  percebeu listando as dependências.
+- **Mudança no harness:** `api/.dependency-cruiser.cjs`: `doNotFollow: { path: 'node_modules' }` (o
+  pacote continua no grafo, só não é percorrido) e `exclude` só com `^dist/`;
+  `scripts/gates/coletores.test.mjs`: teste com a fixture do legado ("depcruise: legado da API acusa
+  rota com repositório/Prisma, serviço com http/express, openai na rota e o ciclo").
+- **Commit:** `13de6c1` · `api/.dependency-cruiser.cjs`
+
+### I-11 · G6 escapando por `extends Express.*`; G5 acusando `declare global`
+
+- **O que aconteceu:** na tarefa 07, a regra extra do G6 (namespace global `Express`) feita pelo agente só
+  olhava `TSQualifiedName`, e `extends`/`implements Express.*` escapava (pego por dois revisores); e o G5
+  acusava `declare global {}`, falso positivo que travaria a tipagem de `req.user` (pego pelo QA).
+- **Mudança no harness:** `scripts/gates/plugin-eslint.mjs` (regras de G5 e G6) e
+  `scripts/gates/plugin-eslint.test.mjs`: casos `extends Express.Request`, `implements Express.Request`,
+  `extends Express.Multer.File` acusados, e o teste "G5: `declare global { ... }` não é uso de global".
+- **Commit:** `13de6c1` · `scripts/gates/plugin-eslint.mjs`
+
+### I-12 · Tag `@public` escondendo export sem uso do knip
+
+- **O que aconteceu:** o agente da tarefa 08 não sabia que o knip ignora export anotado com `@public`,
+  `@beta` ou `@alias`: bastava um comentário para escapar de G10. O revisor de QA achou lendo o código
+  do knip.
+- **Mudança no harness:** `scripts/gates/plugin-eslint.mjs`: regra `g10-sem-tag-que-esconde-export`, que
+  acusa a tag em qualquer comentário; `scripts/gates/regras-eslint.mjs` a mapeia para `G10`.
+- **Commit:** `a7a723e` · `scripts/gates/plugin-eslint.mjs`
+
+### I-13 · Teste da configuração do knip como lista negra
+
+- **O que aconteceu:** o teste da configuração do knip escrito pelo agente da tarefa 08 só proibia
+  chaves conhecidas: `include`, `tags` ou `maxIssues` novos passariam, e a chave `knip` do
+  `package.json`, mesclada pelo knip, também. Registrado na tarefa 08 (a nota não diz se pelo agente ou
+  pela revisão).
+- **Mudança no harness:** `scripts/gates/coletores.test.mjs`: lista branca ("qualquer chave nova
+  (include, tags, maxIssues, ignore*, rules...) quebra aqui") das chaves de `api/knip.jsonc` e
+  `web/knip.jsonc`, e conferência de que só o `knip.jsonc` é configuração.
+- **Commit:** `a7a723e` · `scripts/gates/coletores.test.mjs`
+
+### I-14 · Coletor pendurado derrubando os gates sem lista
+
+- **O que aconteceu:** os coletores novos do agente da tarefa 13 importavam `listarFontes` de
+  `executar.mjs` (módulo principal, com `await` no topo); o import ficou pendurado e `gates.sh` saiu com
+  código 13 ("unsettled top-level await"), sem lista de violações. O agente percebeu pela saída.
+- **Mudança no harness:** `scripts/gates/comum.mjs`: `listarFontes` passa a morar ali; e, pedido pelo QA,
+  `scripts/gates/executar.mjs`: `PRAZO_COLETOR` e `comPrazo`, que transformam coletor sem resposta em
+  violação da verificação ("import pendurado ou circular?") em vez de matar a execução.
+- **Commit:** `86417c7` · `scripts/gates/executar.mjs`
+
+### I-15 · R5 presa ao nome do arquivo e R4 sem conferir `npm run`
+
+- **O que aconteceu:** na tarefa 13, o agente escreveu a R5 para "o arquivo `composition.ts`", e não para
+  a fronteira: uma montagem em `wiring.ts` ou `composition2.ts` escapava (pego por plantio do revisor de
+  QA). Na mesma tarefa, a R4 não conferia `npm run <script>`, justamente a mentira do `CLAUDE.md` legado
+  que motivou a regra.
+- **Mudança no harness:** `api/.dependency-cruiser.cjs`: as regras `r5-*` valem para todo arquivo do
+  projeto, com a composição definida por `COMPOSICAO` (arquivo ou pasta `src/composition`);
+  `scripts/gates/agents-md.mjs`: confere o script de `npm run <nome>` e `npm test` nos `package.json`.
+- **Commit:** `86417c7` · `api/.dependency-cruiser.cjs`
+
+### I-16 · Guarda de cobertura muda com `GIT_DIR` herdado
+
+- **O que aconteceu:** na tarefa 14, o agente descobriu, ao sondar o ambiente do hook, que a guarda de
+  cobertura (`listarFontes`) ficava muda com `GIT_DIR`/`GIT_WORK_TREE` herdados: listava 0 arquivos em
+  vez de 57 e os gates saíam "ok". `identidade.mjs` limpava as variáveis; a guarda, não.
+- **Mudança no harness:** `scripts/lib/identidade.mjs`: `ambienteSemGit()` centralizado;
+  `scripts/gates/comum.mjs`: `listarFontes` roda o Git com `env: ambienteSemGit()`;
+  `scripts/gates/coletores.test.mjs`: teste "guarda: ignora GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE
+  herdados".
+- **Commit:** `5e60eaf` · `scripts/gates/comum.mjs`
+
+## Correção do legado
+
+### I-17 · Testes de integração quebrados, avisados pelo G1
+
+- **O que aconteceu:** ao tirar os singletons dos repositórios, o agente da tarefa 10 ia deixar os
+  testes de integração (`api/test/integration/`) quebrados. O `npm test` (só unitários) não pegaria; o
+  G1 acusou, e o agente corrigiu `helpers.ts` e os testes.
+- **Mudança no harness:** nenhuma nova: o gate G1, que já existia quando o erro ocorreu, funcionou.
+  `scripts/gates/verificacoes.mjs`: a verificação `tsc-api` roda o `tsc` com `api/tsconfig.json`, cujo
+  `include` tem `test` (já estava no legado, mas nada o rodava antes do gate).
+- **Commit:** `27a8b3e` · `scripts/gates/verificacoes.mjs`
+
+### I-18 · Export de tipo sem uso, acusado pelo G10
+
+- **O que aconteceu:** o agente da tarefa 12 criou `export type TicketDetails` sem uso fora do arquivo;
+  `tsc` e testes passavam. O G10 acusou na primeira rodada, e o export saiu (hoje é um `type` local de
+  `api/src/repositories/ticket-repository.ts`).
+- **Mudança no harness:** nenhuma nova: o gate G10, que já existia quando o erro ocorreu, funcionou.
+  `scripts/gates/knip.mjs`: a categoria `types` ("tipo exportado sem uso") vira `G10 <arquivo>`;
+  `api/knip.jsonc`: `"ignoreExportsUsedInFile": false` (export usado só no próprio arquivo continua sem
+  uso).
+- **Commit:** `a7a723e` · `scripts/gates/knip.mjs`
+
+## Documentação
+
+### I-19 · Primeira versão do `AGENTS.md` barrada pela R4
+
+- **O que aconteceu:** a R4 barrou a primeira versão do `AGENTS.md` escrita pelo agente da tarefa 15:
+  68 linhas, citando pastas soltas (`http/`, `services/`) que não existem a partir da raiz.
+- **Mudança no harness:** nenhuma nova: a R4, que já existia quando o erro ocorreu, funcionou.
+  `scripts/gates/agents-md.mjs`: `MAX_LINHAS = 60` e a conferência de que todo caminho citado existe no
+  repositório.
+- **Commit:** `86417c7` · `scripts/gates/agents-md.mjs`
+
+## Processo
+
+### I-20 · Dois revisores plantando violações na mesma cópia (tarefa 06)
+
+- **O que aconteceu:** o orquestrador pôs dois revisores de QA plantando violações na mesma cópia ao
+  mesmo tempo. O sintoma foi um `G1 api/tsconfig.json` falso; a causa (pasta de saída única em
+  `.balcao/gates`, em que os gates de um apagaram a saída do outro) foi identificada depois.
+- **Mudança no harness:** `scripts/gates.sh`: "Uma pasta por execução" (`.balcao/gates/<data>-<pid>`),
+  para que duas rodadas simultâneas na mesma cópia não se atropelem. A regra de processo que saiu daí
+  (revisores que plantam, um por vez ou em cópias separadas) ficou com o orquestrador; não está no
+  harness, e a I-21 mostra que ela não bastou.
+- **Commit:** `27a8b3e` · `scripts/gates.sh`
+
+### I-21 · Dois revisores escrevendo na mesma cópia de novo (tarefa 13)
+
+- **O que aconteceu:** o orquestrador mandou o revisor "usuário" executar `scripts/violacao.sh` enquanto
+  o revisor adversário plantava na mesma cópia: o primeiro achou ocupado o destino do exemplo R2, e o
+  segundo viu o arquivo do R1 "reaparecer". Mesma classe da I-20, que não a evitou: a correção de lá
+  vale só para a saída dos gates, não para outro script que escreve na cópia. Percebido pelo que os dois
+  revisores relataram.
+- **Mudança no harness:** só aviso, sem barreira. `docs/gates.md`, seção dos exemplos de violação:
+  "Aplique um exemplo por vez e não rode dois `violacao.sh` ao mesmo tempo na mesma cópia: o script não
+  tem trava." Sem trava: depende de o orquestrador seguir a regra.
+- **Commit:** `86417c7` · `docs/gates.md`
+
+## Erros observados sem mudança no harness
+
+Material para a reavaliação do dono; nenhum destes tem mudança no harness que impeça a repetição.
+
+- **Shell da ferramenta é zsh** (tarefas 02, 04, 05 e 11): glob sem aspas (`grep --include=*.ts`)
+  aborta com "no matches found", e a saída vazia pareceu "limpo"; `for g in $PGS` não divide palavras;
+  `PIPESTATUS` não existe. Os scripts do harness são bash e não sofrem disso, mas nem o `AGENTS.md` nem
+  `docs/ambiente.md` avisam o agente. Faltaria: um aviso no `AGENTS.md` (ver
+  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, item 7).
+- **`node` do asdf fora da cópia** (tarefas 03 e 04): o shim falha (126) numa pasta sem
+  `.tool-versions`. A tarefa 04 repetiu o erro com a armadilha já documentada em `docs/pontos-em-aberto.md`
+  pela tarefa 03: documentação não bastou. Os scripts entram na raiz antes de chamar `node`
+  (`entrar_na_copia`, em `scripts/lib/comum.sh`) e `docs/ambiente.md` explica o asdf, mas nada avisa
+  quem roda `node` à mão fora da cópia. Faltaria: aviso no `AGENTS.md` para rodar `node` de dentro da
+  cópia.
+- **Config endurecida mudando o que o legado aceitava** (tarefa 02): `AI_MODE` virou enum e um valor
+  desconhecido passou a derrubar a subida, quando o legado caía em `fake`; pego pela revisão de QA
+  (S-02/U-02). Corrigido no código e no teste da aplicação (`api/src/config/env.test.ts`, que G3 roda),
+  não no harness. Faltaria: nada além do teste; fica aqui porque o commit da correção é de aplicação.
+- **Documento novo com fato errado** (tarefas 13 e 15): afirmação falsa sobre `includeEntryExports` em
+  `docs/gates.md`; em `docs/ambiente.md` e `docs/arquitetura.md`, padrão de `WEB_HOST`, quem lê ambiente
+  no front, onde nasce o `PrismaClient`. Pegos relendo ou na verificação de fatos da revisão; a R4 só
+  vigia o `AGENTS.md`. Faltaria: uma verificação de caminhos e comandos citados nos outros documentos.
+- **Comando documentado que falha em silêncio** (tarefa 15): `node scripts/lib/ambiente.mjs obter
+  API_URL` sem ambiente no ar saía 1 sem mensagem. O comando passou a explicar o motivo, mas não há
+  regra contra citar no `AGENTS.md` um comando que "roda" e engana. Faltaria: a R4 (ou um teste)
+  executar os comandos citados.
+- **`as never` em teste** (tarefa 10) para passar tipo parcial: nenhum gate acusa asserção que burla o
+  tipo. Faltaria: regra de lint contra `as never`/`as unknown as`.
+- **`loadConfig()` no topo de módulo** (tarefa 02), contra a spec 02: pego pela revisão de QA, corrigido
+  no código. Faltaria: regra que proíba chamar `loadConfig()` fora dos pontos de entrada e da
+  composição.
+- **`--amend` de commit de trabalho já clonado** (tarefa 14): conflito no `pull` do clone. Faltaria:
+  regra no protocolo das tarefas contra amend de commit já clonado.
+- **`npm install --save-dev` mudou a versão de um pacote já existente no lock** (tarefa 07), além do
+  acréscimo pedido. Faltaria: conferência do diff do lock (só acréscimos) ao adicionar ferramenta.

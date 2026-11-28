@@ -36,6 +36,11 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    quem lançar um processo por outro caminho e esquecer uma herda o valor de um `api/.env` antigo. ·
    O arquivo foi mantido para uso manual, como no legado. · **Decisão esperada:** manter o suporte a
    `api/.env`, ou removê-lo.
+7. **O shell da ferramenta do agente pode ser zsh**, e quatro agentes tropeçaram nisso (glob sem aspas
+   que aborta, `for` sem divisão de palavras, `PIPESTATUS`; ver [incidentes.md](incidentes.md#erros-observados-sem-mudança-no-harness)).
+   · Os scripts são bash e não sofrem; o erro está nos comandos avulsos do agente, e nenhum documento
+   avisa. · **Decisão esperada:** acrescentar um aviso ao `AGENTS.md` (glob entre aspas, ou `bash -c`
+   para comando de shell), ou aceitar.
 
 ## Gates
 
@@ -51,6 +56,10 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    `res.status(>= 400)` solto faria o formato `{error, message}` divergir. · Nenhuma rota faz isso
    hoje, e não há regra; a convenção está documentada em [arquitetura.md](arquitetura.md). ·
    **Decisão esperada:** criar uma regra própria, ou ficar só com a documentação.
+4. **Nada confere automaticamente o [registro de incidentes](incidentes.md):** que cada hash citado
+   existe na `main` e que `git show --stat <hash>` lista o arquivo-chave da entrada. · A R4 só vigia o
+   `AGENTS.md`; hoje a conferência é manual. · **Decisão esperada:** criar uma verificação nos gates
+   (hash existe e contém o arquivo citado), ou manter a conferência manual na revisão.
 
 ## Acréscimos à API
 

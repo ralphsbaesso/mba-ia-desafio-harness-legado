@@ -44,7 +44,8 @@ triagem em `api/src/jobs/`, front (React + Vite) em `web/`. Pede Git, Docker e N
   no ar, worker inclusive: `cd blackbox && npm ci && API_URL=<API> npm test` (`<API>` = linha `API:` da subida).
 - Dependência só com `npm ci`; biblioteca nova, só perguntando antes. Não deixe a cópia no ar sem avisar.
 - Dúvida ou decisão não prevista: decida, siga e anote em `docs/pontos-em-aberto.md`. Erro seu no
-  caminho (comando errado, gate que barrou, documento que enganou) entra no registro de incidentes.
+  caminho (comando errado, gate que barrou, documento que enganou) vira entrada em `docs/incidentes.md`,
+  com a mudança no harness que impede a repetição e o hash do commit dela.
 
 ## Onde está o detalhe
 
