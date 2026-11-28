@@ -1,9 +1,11 @@
-// Lint da API (gate G2, e a parte de G1 que o tsc não vê: diretivas @ts-*). Nada de estilo.
+// Lint da API (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e as regras próprias de
+// G5 e G6 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
 // Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
 // Cobre a pasta inteira (src/, prisma/, test/ e as configs da raiz); nenhum arquivo de src/ é ignorado
 // (scripts/gates confere: arquivo de src/ fora do lint vira G2).
 // O mapa regra -> ID dos gates fica em scripts/gates/regras-eslint.mjs: regra nova aqui precisa de entrada lá.
 import tseslint from 'typescript-eslint'
+import balcao from '../scripts/gates/plugin-eslint.mjs'
 
 export default [
   { ignores: ['dist/**'] },
@@ -39,5 +41,18 @@ export default [
         { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false },
       ],
     },
+  },
+  {
+    // G5: o ambiente (`process`) só é lido em src/config/; o resto recebe a config pronta.
+    files: ['src/**/*'],
+    ignores: ['src/config/**'],
+    plugins: { balcao },
+    rules: { 'balcao/g5-ambiente-so-na-config': 'error' },
+  },
+  {
+    // G6: serviço não usa o namespace global Express (tipos de express/multer sem import).
+    files: ['src/services/**/*'],
+    plugins: { balcao },
+    rules: { 'balcao/g6-servico-sem-express-global': 'error' },
   },
 ]

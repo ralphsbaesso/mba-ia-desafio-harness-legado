@@ -1,9 +1,11 @@
-// Lint do front (gate G2, e a parte de G1 que o tsc não vê: diretivas @ts-*). Nada de estilo.
+// Lint do front (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e a regra própria de G5
+// do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
 // Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
 // Cobre a pasta inteira (src/, vite.config.ts e esta config); nenhum arquivo de src/ é ignorado
 // (scripts/gates confere: arquivo de src/ fora do lint vira G2).
 // O mapa regra -> ID dos gates fica em scripts/gates/regras-eslint.mjs: regra nova aqui precisa de entrada lá.
 import tseslint from 'typescript-eslint'
+import balcao from '../scripts/gates/plugin-eslint.mjs'
 
 export default [
   { ignores: ['dist/**'] },
@@ -41,5 +43,12 @@ export default [
         { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false },
       ],
     },
+  },
+  {
+    // G5: o ambiente (`import.meta`) só é lido em src/config/; o resto importa a config pronta.
+    files: ['src/**/*'],
+    ignores: ['src/config/**'],
+    plugins: { balcao },
+    rules: { 'balcao/g5-ambiente-so-na-config': 'error' },
   },
 ]

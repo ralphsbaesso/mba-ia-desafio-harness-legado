@@ -1,0 +1,437 @@
+{
+ "modules": [
+  {
+   "source": ".dependency-cruiser.cjs"
+  },
+  {
+   "source": "eslint.config.mjs"
+  },
+  {
+   "source": "node_modules/typescript-eslint/dist/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "../scripts/gates/plugin-eslint.mjs"
+  },
+  {
+   "source": "prisma/seed.ts"
+  },
+  {
+   "source": "node_modules/@prisma/client/default.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/bcryptjs/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/config/env.ts"
+  },
+  {
+   "source": "fs",
+   "couldNotResolve": false
+  },
+  {
+   "source": "path",
+   "couldNotResolve": false
+  },
+  {
+   "source": "util",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/zod/index.d.cts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/config/env.test.ts"
+  },
+  {
+   "source": "node_modules/vitest/dist/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/domain/ticket.ts"
+  },
+  {
+   "source": "src/http/app.ts"
+  },
+  {
+   "source": "node_modules/cors/lib/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/express/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/http/errors.ts"
+  },
+  {
+   "source": "src/http/routes/attachments.ts"
+  },
+  {
+   "source": "src/repositories/attachment-repository.ts"
+  },
+  {
+   "source": "src/repositories/prisma.ts"
+  },
+  {
+   "source": "src/repositories/reply-repository.ts"
+  },
+  {
+   "source": "src/repositories/ticket-repository.ts"
+  },
+  {
+   "source": "src/services/attachment-service.ts"
+  },
+  {
+   "source": "crypto",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/services/ticket-service.ts"
+  },
+  {
+   "source": "src/services/notification-service.ts"
+  },
+  {
+   "source": "src/http/middlewares/auth.ts"
+  },
+  {
+   "source": "node_modules/jsonwebtoken/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/http/routes/auth.ts"
+  },
+  {
+   "source": "src/repositories/user-repository.ts"
+  },
+  {
+   "source": "src/services/auth-service.ts"
+  },
+  {
+   "source": "src/http/routes/health.ts"
+  },
+  {
+   "source": "src/http/routes/stats.ts"
+  },
+  {
+   "source": "src/http/routes/tickets.ts"
+  },
+  {
+   "source": "node_modules/multer/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/openai/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/integrations/ai-client.test.ts"
+  },
+  {
+   "source": "src/integrations/ai-client.ts"
+  },
+  {
+   "source": "src/jobs/triage-worker.ts"
+  },
+  {
+   "source": "src/main.ts"
+  },
+  {
+   "source": "src/services/attachment-service.test.ts"
+  },
+  {
+   "source": "src/services/auth-service.test.ts"
+  },
+  {
+   "source": "src/services/ticket-service.test.ts"
+  },
+  {
+   "source": "src/utils/legacy-sla.ts"
+  },
+  {
+   "source": "test/integration/helpers.ts"
+  },
+  {
+   "source": "test/integration/ticket-repository.test.ts"
+  },
+  {
+   "source": "test/integration/user-repository.test.ts"
+  },
+  {
+   "source": "vitest.config.mts"
+  },
+  {
+   "source": "node_modules/vitest/config.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "vitest.integration.config.mts"
+  }
+ ],
+ "summary": {
+  "violations": [
+   {
+    "type": "dependency",
+    "from": "src/http/routes/attachments.ts",
+    "to": "src/repositories/attachment-repository.ts",
+    "unresolvedTo": "../../repositories/attachment-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/attachments.ts",
+    "to": "src/repositories/reply-repository.ts",
+    "unresolvedTo": "../../repositories/reply-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/attachments.ts",
+    "to": "src/repositories/ticket-repository.ts",
+    "unresolvedTo": "../../repositories/ticket-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/auth.ts",
+    "to": "src/repositories/user-repository.ts",
+    "unresolvedTo": "../../repositories/user-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/health.ts",
+    "to": "src/repositories/prisma.ts",
+    "unresolvedTo": "../../repositories/prisma",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/stats.ts",
+    "to": "src/repositories/prisma.ts",
+    "unresolvedTo": "../../repositories/prisma",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/tickets.ts",
+    "to": "src/repositories/attachment-repository.ts",
+    "unresolvedTo": "../../repositories/attachment-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/tickets.ts",
+    "to": "src/repositories/reply-repository.ts",
+    "unresolvedTo": "../../repositories/reply-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/tickets.ts",
+    "to": "src/repositories/ticket-repository.ts",
+    "unresolvedTo": "../../repositories/ticket-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/tickets.ts",
+    "to": "src/repositories/user-repository.ts",
+    "unresolvedTo": "../../repositories/user-repository",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g4-http-sem-prisma-nem-repositorio"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/services/attachment-service.test.ts",
+    "to": "src/http/errors.ts",
+    "unresolvedTo": "../http/errors",
+    "dependencyTypes": [
+     "local",
+     "dynamic-import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g6-servico-sem-http"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/services/attachment-service.ts",
+    "to": "node_modules/express/index.js",
+    "unresolvedTo": "express",
+    "dependencyTypes": [
+     "npm",
+     "type-only",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g6-servico-sem-http"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/services/attachment-service.ts",
+    "to": "src/http/errors.ts",
+    "unresolvedTo": "../http/errors",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g6-servico-sem-http"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/services/ticket-service.test.ts",
+    "to": "src/http/errors.ts",
+    "unresolvedTo": "../http/errors",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g6-servico-sem-http"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/services/ticket-service.ts",
+    "to": "src/http/errors.ts",
+    "unresolvedTo": "../http/errors",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g6-servico-sem-http"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/http/routes/tickets.ts",
+    "to": "node_modules/openai/index.d.ts",
+    "unresolvedTo": "openai",
+    "dependencyTypes": [
+     "npm",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g7-openai-so-em-integrations"
+    }
+   },
+   {
+    "type": "cycle",
+    "from": "src/services/notification-service.ts",
+    "to": "src/services/ticket-service.ts",
+    "unresolvedTo": "./ticket-service",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g9-sem-ciclo"
+    },
+    "cycle": [
+     {
+      "name": "src/services/ticket-service.ts",
+      "dependencyTypes": [
+       "local",
+       "import"
+      ]
+     },
+     {
+      "name": "src/services/notification-service.ts",
+      "dependencyTypes": [
+       "local",
+       "import"
+      ]
+     }
+    ]
+   }
+  ],
+  "error": 17,
+  "warn": 0,
+  "totalCruised": 52
+ }
+}

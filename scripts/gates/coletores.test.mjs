@@ -4,13 +4,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { coletar as tsc } from './tsc.mjs'
 import { coletar as eslint } from './eslint.mjs'
 import { coletar as vitest } from './vitest.mjs'
+import { coletar as depcruise } from './depcruise.mjs'
 import { REGRAS } from './regras-eslint.mjs'
+import { REGRAS as REGRAS_DC } from './regras-depcruise.mjs'
 import { coletarUma, consolidar, listarFontes, resumo, rodar } from './executar.mjs'
 import { VERIFICACOES } from './verificacoes.mjs'
 
@@ -169,11 +172,16 @@ test('eslint: toda regra ligada nas configs de api/ e web/ tem ID no mapa', asyn
   }
 })
 
-test('eslint: todo ID do mapa está nos ids das verificações de lint (sobrevive à ferramenta quebrada)', () => {
-  const doLint = VERIFICACOES.filter((v) => v.coletor === 'eslint')
-  assert.ok(doLint.length > 0)
-  for (const v of doLint) {
-    for (const id of new Set(Object.values(REGRAS))) assert.ok(v.ids.includes(id), `${v.nome}: falta ${id} em ids`)
+test('eslint: os IDs guardados por cada verificação de lint são G1, G2 e os das regras ligadas no projeto', async () => {
+  for (const projeto of ['api', 'web']) {
+    const v = VERIFICACOES.find((x) => x.coletor === 'eslint' && x.projeto === projeto)
+    const config = (await import(pathToFileURL(path.join(RAIZ, projeto, 'eslint.config.mjs')).href)).default
+    const ligadas = config.flatMap((bloco) =>
+      Object.entries(bloco.rules ?? {})
+        .filter(([, nivel]) => ![0, 'off'].includes(Array.isArray(nivel) ? nivel[0] : nivel))
+        .map(([regra]) => REGRAS[regra]),
+    )
+    assert.deepEqual([...v.ids].sort(), [...new Set(['G1', 'G2', ...ligadas])].sort(), v.nome)
   }
 })
 
@@ -212,6 +220,138 @@ test('vitest: código != 0 sem arquivo culpado cai na config', () => {
 
 test('vitest: sem JSON (não executou) vira G3 na config', () => {
   assert.deepEqual(linhas(vitest(testes({ codigo: 127, log: 'sh: 1: vitest: not found' }))), ['G3 api/vitest.config.mts'])
+})
+
+// --- dependency-cruiser (G4, G6, G7, G8, G9)
+
+const dc = (projeto, extra) => {
+  const v = VERIFICACOES.find((x) => x.coletor === 'depcruise' && x.projeto === projeto)
+  return entrada({ projeto, ids: v.ids, config: v.config, ...extra })
+}
+
+test('depcruise: legado da API acusa rota com repositório/Prisma, serviço com http/express, openai na rota e o ciclo', () => {
+  const r = depcruise(dc('api', { codigo: 0, saida: fixture('depcruise-api.json') }))
+  assert.deepEqual(linhas(r), [
+    'G4 api/src/http/routes/attachments.ts',
+    'G4 api/src/http/routes/auth.ts',
+    'G4 api/src/http/routes/health.ts',
+    'G4 api/src/http/routes/stats.ts',
+    'G4 api/src/http/routes/tickets.ts',
+    'G6 api/src/services/attachment-service.test.ts',
+    'G6 api/src/services/attachment-service.ts',
+    'G6 api/src/services/ticket-service.test.ts',
+    'G6 api/src/services/ticket-service.ts',
+    'G7 api/src/http/routes/tickets.ts',
+    'G9 api/src/services/notification-service.ts',
+    'G9 api/src/services/ticket-service.ts',
+  ])
+  // import só de tipo (import type { Request } from 'express') resolvido para node_modules
+  assert.match(r.find((x) => x.id === 'G6' && x.arquivo === 'api/src/services/attachment-service.ts' && /express/.test(x.detalhe)).detalhe, /importa node_modules\/express/)
+})
+
+test('depcruise: no front, openai que não resolve é G7, import de api/ é G8 e o ciclo de 3 (com tipo) cita os 3 arquivos', () => {
+  const r = depcruise(dc('web', { codigo: 0, saida: fixture('depcruise-web.json') }))
+  assert.deepEqual(linhas(r), [
+    'G7 web/src/zz-ia.ts',
+    'G8 web/src/api/tickets.ts',
+    'G8 web/src/pages/TicketDetailPage.tsx',
+    'G9 web/src/components/ZzDois.tsx',
+    'G9 web/src/components/ZzTres.tsx',
+    'G9 web/src/components/ZzUm.tsx',
+  ])
+  assert.match(r.find((x) => x.id === 'G8').detalhe, /importa \.\.\/api\/src\/domain\/ticket\.ts/)
+})
+
+test('depcruise: guarda acusa arquivo de src/ fora da análise, por ID da verificação', () => {
+  const r = depcruise(dc('web', { codigo: 0, saida: fixture('depcruise-web.json'), fontes: ['web/src/main.tsx', 'web/src/ZZ.TS'] }))
+  const fora = r.filter((x) => x.arquivo === 'web/src/ZZ.TS')
+  assert.deepEqual(fora.map((x) => x.id), ['G7', 'G8', 'G9'])
+  assert.match(fora[0].detalhe, /fora da análise de dependências/)
+})
+
+test('depcruise: sem o binário (sem JSON) sai uma violação por ID no arquivo de configuração', () => {
+  const r = depcruise(dc('api', { codigo: 127, log: 'sh: 1: depcruise: not found\n' }))
+  assert.deepEqual(linhas(r), ['G4 api/.dependency-cruiser.cjs', 'G6 api/.dependency-cruiser.cjs', 'G7 api/.dependency-cruiser.cjs', 'G9 api/.dependency-cruiser.cjs'])
+  assert.match(r[0].detalhe, /não executou.*depcruise: not found/)
+})
+
+test('depcruise: código != 0 sem violação e JSON fora do formato caem na config', () => {
+  const vazio = JSON.stringify({ modules: [], summary: { violations: [] } })
+  assert.deepEqual(linhas(depcruise(dc('web', { codigo: 1, saida: vazio }))), ['G7 web/.dependency-cruiser.cjs', 'G8 web/.dependency-cruiser.cjs', 'G9 web/.dependency-cruiser.cjs'])
+  assert.deepEqual(linhas(depcruise(dc('web', { codigo: 0, saida: '{"modules":[]}' }))).length, 3)
+  assert.deepEqual(depcruise(dc('web', { codigo: 0, saida: vazio })), [])
+})
+
+test('depcruise: regra fora do mapa não some (todos os IDs da verificação, com aviso)', () => {
+  const saida = JSON.stringify({ modules: [{ source: 'src/a.ts' }], summary: { violations: [{ from: 'src/a.ts', to: 'x', rule: { name: 'nova' } }] } })
+  const r = depcruise(dc('web', { codigo: 0, saida }))
+  assert.deepEqual(linhas(r), ['G7 web/src/a.ts', 'G8 web/src/a.ts', 'G9 web/src/a.ts'])
+  assert.match(r[0].detalhe, /fora do mapa/)
+})
+
+test('depcruise: configs com tsPreCompilationDeps, toda regra no mapa (nome com o ID) e todo ID nos ids da verificação', () => {
+  for (const projeto of ['api', 'web']) {
+    const v = VERIFICACOES.find((x) => x.coletor === 'depcruise' && x.projeto === projeto)
+    assert.ok(v, `${projeto}: sem verificação do dependency-cruiser`)
+    const config = createRequire(import.meta.url)(path.join(RAIZ, v.config))
+    assert.equal(config.options.tsPreCompilationDeps, true, `${projeto}: tsPreCompilationDeps`)
+    assert.ok(config.forbidden.length > 0)
+    for (const regra of config.forbidden) {
+      assert.ok(Object.hasOwn(REGRAS_DC, regra.name), `${projeto}: regra ${regra.name} sem ID em regras-depcruise.mjs`)
+      const id = REGRAS_DC[regra.name]
+      assert.ok(regra.name.toUpperCase().startsWith(`${id}-`), `${regra.name}: o nome não começa pelo ID ${id}`)
+      assert.equal(regra.severity, 'error')
+    }
+    assert.deepEqual([...v.ids].sort(), [...new Set(config.forbidden.map((r) => REGRAS_DC[r.name]))].sort(), v.nome)
+  }
+})
+
+test('depcruise: G8 de import que não resolve só vale quando o caminho escrito cai em api/', () => {
+  const violacao = (from, to) => ({ type: 'dependency', from, to, unresolvedTo: to, dependencyTypes: ['unknown'], rule: { severity: 'error', name: 'g8-web-sem-api' } })
+  const saida = JSON.stringify({
+    modules: [{ source: 'src/pages/s8.ts' }, { source: 'src/pages/s9.ts' }],
+    summary: { violations: [violacao('src/pages/s8.ts', '../api/inexistente'), violacao('src/pages/s9.ts', '../../../api/src/x')] },
+  })
+  assert.deepEqual(linhas(depcruise(dc('web', { codigo: 0, saida }))), ['G8 web/src/pages/s9.ts'])
+})
+
+const configDc = (projeto) => createRequire(import.meta.url)(path.join(RAIZ, projeto, '.dependency-cruiser.cjs'))
+const regraDc = (projeto, nome) => configDc(projeto).forbidden.find((r) => r.name === nome)
+const casa = (padroes, texto) => [padroes ?? []].flat().some((p) => new RegExp(p).test(texto))
+
+function confere(padroes, sim, nao, rotulo) {
+  for (const t of sim) assert.ok(casa(padroes, t), `${rotulo}: deveria casar ${t}`)
+  for (const t of nao) assert.ok(!casa(padroes, t), `${rotulo}: não deveria casar ${t}`)
+}
+
+test('depcruise: os padrões reais das configs casam o que devem e só isso (âncoras)', () => {
+  const g4 = regraDc('api', 'g4-http-sem-prisma-nem-repositorio')
+  confere(g4.from.path, ['src/http/x.ts', 'src/http/routes/a.ts'], ['src/https/x.ts', 'test/src/http/x.ts', 'src/services/http/x.ts'], 'G4 from')
+  confere(
+    g4.to.path,
+    ['src/repositories/x.ts', '@prisma/client', '@prisma/client/runtime/library', 'node_modules/@prisma/client/default.d.ts', 'node_modules/.prisma/client/index.d.ts', '.prisma/client'],
+    ['src/http/repositories-view.ts', 'src/services/repositories.ts', '@prisma/clientx', 'node_modules/@prisma/client-extra/a.js', 'node_modules/prisma/build/index.js', 'aprisma/client'],
+    'G4 to',
+  )
+  const g6 = regraDc('api', 'g6-servico-sem-http')
+  confere(g6.from.path, ['src/services/x.ts'], ['src/services-old/x.ts', 'test/src/services/x.ts'], 'G6 from')
+  confere(
+    g6.to.path,
+    ['src/http/errors.ts', 'express', 'express/lib/router', 'node_modules/express/index.js', 'node_modules/@types/express/index.d.ts', 'express-serve-static-core', 'node_modules/@types/express-serve-static-core/index.d.ts', 'multer', 'node_modules/@types/multer/index.d.ts'],
+    ['src/services/http-utils.ts', 'src/httpx/a.ts', 'express-validator', 'node_modules/express-validator/a.js', 'multer-s3', 'node_modules/@types/expressjs/a.d.ts', 'src/utils/express/a.ts'],
+    'G6 to',
+  )
+  for (const projeto of ['api', 'web']) {
+    confere(
+      regraDc(projeto, 'g7-openai-so-em-integrations').to.path,
+      ['openai', 'openai/resources', 'node_modules/openai/index.d.ts', 'node_modules/@types/openai/index.d.ts'],
+      ['openai-foo', '@openai/agents', 'node_modules/openai-foo/a.js', 'node_modules/@openai/agents/a.js', 'src/openai.ts'],
+      `G7 ${projeto}`,
+    )
+  }
+  confere(regraDc('api', 'g7-openai-so-em-integrations').from.pathNot, ['src/integrations/ai-client.ts'], ['src/integrations-old/a.ts', 'src/services/integrations/a.ts'], 'G7 exceção')
+  confere(regraDc('web', 'g8-web-sem-api').to.path, ['../api/src/domain/ticket.ts', '../../api/src/x', '../api'], ['src/api/client.ts', '../apix/a.ts', '../web/api/a.ts', 'api/src/x'], 'G8 to')
+  for (const projeto of ['api', 'web']) confere(regraDc(projeto, 'g9-sem-ciclo').from.path, ['src/a.ts'], ['test/src/a.ts', 'srcx/a.ts'], `G9 ${projeto}`)
 })
 
 // --- executor e lista de verificações

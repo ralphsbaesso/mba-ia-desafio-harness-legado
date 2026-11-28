@@ -11,7 +11,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "depcruise": "depcruise . --config .dependency-cruiser.cjs"
   },
   "dependencies": {
     "axios": "^1.20.0",
@@ -23,6 +24,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "dependency-cruiser": "^18.9.0",
     "eslint": "^10.15.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.73.0",

@@ -1,0 +1,198 @@
+{
+ "modules": [
+  {
+   "source": ".dependency-cruiser.cjs"
+  },
+  {
+   "source": "eslint.config.mjs"
+  },
+  {
+   "source": "../scripts/gates/plugin-eslint.mjs",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/typescript-eslint/dist/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/api/auth.ts"
+  },
+  {
+   "source": "src/api/client.ts"
+  },
+  {
+   "source": "src/config/index.ts"
+  },
+  {
+   "source": "src/api/stats.ts"
+  },
+  {
+   "source": "src/api/tickets.ts"
+  },
+  {
+   "source": "../api/src/domain/ticket.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/components/Layout.tsx"
+  },
+  {
+   "source": "node_modules/react-router-dom/dist/index.d.ts",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/components/StatusBadge.tsx"
+  },
+  {
+   "source": "src/utils/format.ts"
+  },
+  {
+   "source": "src/components/ZzDois.tsx"
+  },
+  {
+   "source": "src/components/ZzTres.tsx"
+  },
+  {
+   "source": "src/components/ZzUm.tsx"
+  },
+  {
+   "source": "src/main.tsx"
+  },
+  {
+   "source": "src/styles.css",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/react/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/react-dom/client.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "src/pages/LoginPage.tsx"
+  },
+  {
+   "source": "src/pages/NewTicketPage.tsx"
+  },
+  {
+   "source": "src/pages/RegisterPage.tsx"
+  },
+  {
+   "source": "src/pages/StatsPage.tsx"
+  },
+  {
+   "source": "src/pages/TicketDetailPage.tsx"
+  },
+  {
+   "source": "src/pages/TicketsPage.tsx"
+  },
+  {
+   "source": "src/zz-ia.ts"
+  },
+  {
+   "source": "openai",
+   "couldNotResolve": true
+  },
+  {
+   "source": "vite.config.ts"
+  },
+  {
+   "source": "node_modules/@vitejs/plugin-react/dist/index.js",
+   "couldNotResolve": false
+  },
+  {
+   "source": "node_modules/vite/dist/node/index.js",
+   "couldNotResolve": false
+  }
+ ],
+ "summary": {
+  "violations": [
+   {
+    "type": "dependency",
+    "from": "src/zz-ia.ts",
+    "to": "openai",
+    "unresolvedTo": "openai",
+    "dependencyTypes": [
+     "unknown"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g7-openai-so-em-integrations"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/api/tickets.ts",
+    "to": "../api/src/domain/ticket.ts",
+    "unresolvedTo": "../../../api/src/domain/ticket",
+    "dependencyTypes": [
+     "local",
+     "type-only",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g8-web-sem-api"
+    }
+   },
+   {
+    "type": "dependency",
+    "from": "src/pages/TicketDetailPage.tsx",
+    "to": "../api/src/domain/ticket.ts",
+    "unresolvedTo": "../../../api/src/domain/ticket",
+    "dependencyTypes": [
+     "local",
+     "type-only",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g8-web-sem-api"
+    }
+   },
+   {
+    "type": "cycle",
+    "from": "src/components/ZzDois.tsx",
+    "to": "src/components/ZzTres.tsx",
+    "unresolvedTo": "./ZzTres",
+    "dependencyTypes": [
+     "local",
+     "import"
+    ],
+    "rule": {
+     "severity": "error",
+     "name": "g9-sem-ciclo"
+    },
+    "cycle": [
+     {
+      "name": "src/components/ZzTres.tsx",
+      "dependencyTypes": [
+       "local",
+       "import"
+      ]
+     },
+     {
+      "name": "src/components/ZzUm.tsx",
+      "dependencyTypes": [
+       "local",
+       "type-only",
+       "import"
+      ]
+     },
+     {
+      "name": "src/components/ZzDois.tsx",
+      "dependencyTypes": [
+       "local",
+       "import"
+      ]
+     }
+    ]
+   }
+  ],
+  "error": 4,
+  "warn": 0,
+  "totalCruised": 32
+ }
+}
