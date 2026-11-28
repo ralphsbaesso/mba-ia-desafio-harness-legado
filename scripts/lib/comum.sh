@@ -60,6 +60,26 @@ entrar_na_copia() {
   PASTA_DA_COPIA=$(pwd -P) || return 1
 }
 
+# exigir_node: devolve 0 se o `node` do PATH é o Node.js 22 ou mais novo; senão põe em NODE_PROBLEMA
+# o que achou e devolve 1. Vem logo depois de entrar_na_copia (asdf): com Node antigo, vitest, knip
+# e dependency-cruiser quebram com erros que, nos gates, pareceriam violações.
+exigir_node() {
+  local versao
+  NODE_PROBLEMA=""
+  if ! command -v node >/dev/null 2>&1; then
+    NODE_PROBLEMA="node não encontrado no PATH. Instale o Node.js 22 LTS (versão em .tool-versions)."
+    return 1
+  fi
+  if ! versao=$(node -v 2>&1); then
+    NODE_PROBLEMA="o node do PATH não executa; \`node -v\` respondeu: $(printf '%s\n' "$versao" | head -n 1)
+Com asdf: \`asdf install nodejs\` na raiz instala a versão do .tool-versions. Qualquer Node.js 22 ou mais novo no PATH também serve."
+    return 1
+  fi
+  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' 2>/dev/null && return 0
+  NODE_PROBLEMA="Node.js >= 22 é necessário; \`node -v\` respondeu: $(printf '%s\n' "$versao" | head -n 1)"
+  return 1
+}
+
 # identificar_copia: define RAIZ (caminho real da raiz), ID (projeto do Compose), ESTADO e LOGS,
 # e entra na raiz. Pressupõe entrar_na_copia e o node no PATH.
 # A raiz do Git tem de ser a pasta pai de scripts/: numa cópia sem .git próprio (zip extraído,

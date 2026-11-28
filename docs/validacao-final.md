@@ -1,12 +1,14 @@
 # Validação final
 
 Os onze passos do fluxo do avaliador (`ENUNCIADO.md`, "Fluxo do avaliador"), como pede a
-[spec 15](specs/15-validacao-final.md), executados em 2026-11-28.
+[spec 15](specs/15-validacao-final.md), executados em 2026-11-28. Depois dos ajustes das specs 16 a
+21, a [spec 22](specs/22-revalidacao-e-publicacao.md) pediu os cenários que tinham ficado de fora e
+os passos do fluxo de novo: ver [Revalidação depois dos ajustes](#revalidação-depois-dos-ajustes).
 
 > **De onde veio o clone.** Os clones desta validação vieram do repositório **local**, não do fork
 > público. Em 2026-11-28, o fork ainda está em `e515681` (o commit inicial do repositório base) e não
 > tem nenhum dos commits validados aqui: até o envio, quem clona o fork recebe só o legado. Ver
-> [pontos-em-aberto.md](pontos-em-aberto.md#validação-final), item 2 (Publicação) e a seção 5a abaixo.
+> [pontos-em-aberto.md](pontos-em-aberto.md#pendente-de-decisão), item 1 (Publicação) e a seção 5a abaixo.
 > Depois do envio, convém repetir o passo 1 a partir da URL do fork.
 
 ## Como foi feito
@@ -27,7 +29,7 @@ Os onze passos do fluxo do avaliador (`ENUNCIADO.md`, "Fluxo do avaliador"), com
 - **"Pelo front", sem navegador:** três checagens em cada cópia (spec 15, requisito 3), com `curl`
   contra o Vite e a API da própria cópia: o módulo de config servido, o preflight CORS e o fluxo
   completo pelas mesmas chamadas que `web/src/api/` faz. Nada renderiza as telas: ver
-  [pontos-em-aberto.md](pontos-em-aberto.md#validação-final), item 1.
+  [pontos-em-aberto.md](pontos-em-aberto.md#limites-aceitos) (limite aceito pelo dono).
 - **3a e 3b** são as conferências extras que a spec 15 acrescenta aos onze passos: 3a, os hashes do
   registro de incidentes no clone (`git cat-file -e` e `git show --stat`); 3b, `git status
   --porcelain` vazio depois da subida, dos gates e da derrubada.
@@ -38,9 +40,9 @@ Os onze passos do fluxo do avaliador (`ENUNCIADO.md`, "Fluxo do avaliador"), com
 
 | Passo | O que confere | Commit | Resultado |
 |---|---|---|---|
-| 1 | Subida do clone novo, duas vezes; login do cliente | `dd253fd`; `1a5e60d` (sem identidade do Git) | passou ([por HTTP, sem navegador](pontos-em-aberto.md#validação-final)) |
+| 1 | Subida do clone novo, duas vezes; login do cliente | `dd253fd`; `1a5e60d` (sem identidade do Git) | passou ([por HTTP, sem navegador](pontos-em-aberto.md#limites-aceitos)) |
 | 2 | Worktree `copia-b` no ar junto, com portas, banco e anexos próprios | `dd253fd` | passou |
-| 3 | Chamado triado como Financeiro / Urgente; anexo só na `copia-a`; isolamento e triagem na `copia-b` | `dd253fd` | passou ([por HTTP, sem navegador](pontos-em-aberto.md#validação-final)) |
+| 3 | Chamado triado como Financeiro / Urgente; anexo só na `copia-a`; isolamento e triagem na `copia-b` | `dd253fd` | passou ([por HTTP, sem navegador](pontos-em-aberto.md#limites-aceitos)) |
 | 4 | Caixa-preta do repositório base contra as duas cópias | `dd253fd` | passou |
 | 5 | Gates, `kit-gates` com código 0, 22 violações à mão (G1 a G10) barradas | `dd253fd` e `1a5e60d` | passou |
 | 6 | Exemplos R1 a R5 fazem os gates falharem | `dd253fd` | passou |
@@ -302,7 +304,7 @@ depois do `--purge`.
   dos arquivos desta tarefa; `git log origin/main..HEAD --oneline` → todos os commits do harness, de
   `0282d08` a `1a5e60d`; `git ls-remote origin main` → `e515681`, o commit inicial do repositório base.
 - **Leitura:** o fork público não tem nada deste trabalho. A validação não faz `git push`: o envio é
-  decisão do dono ([pontos-em-aberto.md](pontos-em-aberto.md#validação-final), item 2).
+  decisão do dono ([pontos-em-aberto.md](pontos-em-aberto.md#pendente-de-decisão), item 1).
 - **Critério final:** depois do envio, `git log origin/main..HEAD` vazio, e o passo 1 repetido a partir
   da URL do fork.
 
@@ -319,14 +321,17 @@ depois do `--purge`.
 
 ## Não verificado
 
-Ficaram fora desta validação (ver [pontos-em-aberto.md](pontos-em-aberto.md#validação-final)):
+Ficaram fora desta validação, nas duas rodadas de 2026-11-28 (o que segue fora depois da
+revalidação é limite aceito pelo dono: [pontos-em-aberto.md](pontos-em-aberto.md#limites-aceitos)):
 
-- **macOS:** tudo rodou em Linux.
-- **Máquina sem asdf:** sempre Node 22.23.5 do asdf; não foi testado Node 22 de outra origem, nem o
-  asdf sem a versão exata do `.tool-versions` instalada.
-- **`core.hooksPath` global de terceiros** (Husky, ferramentas corporativas): não testado.
-- **Caminho com espaço ou acento subido de verdade:** as pastas da validação não tinham nenhum dos dois.
-- **Navegador real:** os passos "pelo front" foram conferidos por HTTP.
+- **macOS:** tudo rodou em Linux. Continua fora (limite aceito).
+- **Máquina sem asdf:** sempre Node 22.23.5 do asdf. Revalidado em parte: ver
+  [cenário C](#c-node-fora-do-asdf-e-asdf-sem-a-versão--passou-com-correção-e-limite).
+- **`core.hooksPath` global de terceiros** (Husky, ferramentas corporativas): revalidado, ver
+  [cenário B](#b-corehookspath-global-de-terceiros--passou-com-correção).
+- **Caminho com espaço ou acento subido de verdade:** revalidado, ver
+  [cenário A](#a-caminho-com-espaço-e-acento--passou).
+- **Navegador real:** os passos "pelo front" foram conferidos por HTTP. Continua fora (limite aceito).
 
 ## Limpeza
 
@@ -334,6 +339,211 @@ Ao final de cada rodada: `./scripts/down.sh --purge` em cada cópia, `git worktr
 `git branch -d copia-b`, os processos `node -e` do teste de porta encerrados e as pastas temporárias
 apagadas. `docker ps -a --filter name=balcao-copia-` e `docker volume ls --filter name=balcao-copia-`
 vazios; nenhum processo com a pasta da validação; portas 4000, 4001, 5173 e 5174 livres.
+
+## Revalidação depois dos ajustes
+
+Pedida pela [spec 22](specs/22-revalidacao-e-publicacao.md), requisito 1, e executada em 2026-11-28
+(tarefa 25), depois das specs 16 a 21 (lançador, aviso do shell, R6, R7, autenticação e teste de
+contrato do front). Ambiente: Linux, Docker, Node 22.23.5 do asdf (salvo no cenário C), sem chave de IA.
+
+### Como foi feito
+
+- **Clones novos do `HEAD`** (`12b66c0`), com `git clone <repositório local>` numa pasta temporária
+  vazia (`<revalidação>`), sem `node_modules`, `.env` nem `.balcao/`. Em cada clone, antes de tudo,
+  `git config user.name "Validação"` e `git config user.email "validacao@exemplo.invalid"`, como o
+  aviso da subida manda.
+- **Dois defeitos achados e corrigidos no caminho** (cenários B e C, abaixo). Os cenários A e B
+  rodaram primeiro sobre `12b66c0`; depois da correção, B, C e D rodaram sobre `12b66c0` mais um
+  commit de trabalho feito **no clone** com as correções desta tarefa aplicadas
+  (`scripts/lib/comum.sh`, `scripts/gates.sh`, `scripts/up.sh`, `scripts/gates/coletores.test.mjs`,
+  `AGENTS.md` e documentos). Esse commit só existiu nos clones; o conteúdo dele é o do commit da
+  tarefa 25. Na tabela, "`12b66c0` + correções".
+- **Marcadores:** `<revalidação>` é a pasta temporária (já apagada); `<hooks-terceiros>` é a pasta
+  do hook "de terceiros" do cenário B; `<API>` e `<Front>` são os endereços que cada subida
+  imprimiu.
+
+### Resultado
+
+| Cenário | O que confere | Commit | Resultado |
+|---|---|---|---|
+| A | Caminho com espaço e acento: subida duas vezes, login, chamado com anexo triado, gates, hook, `--purge` | `12b66c0` (e o D inteiro, também em pasta com espaço e acento, em `12b66c0` + correções) | passou |
+| B | `core.hooksPath` global de terceiros (simulado por `GIT_CONFIG_GLOBAL`): aviso da subida e hook do repositório | `12b66c0` (aviso enganoso); `12b66c0` + correções | passou, com correção |
+| C | Node fora do asdf (Node 18 do sistema; binário do Node 22 sem o shim) e asdf sem a versão do `.tool-versions` | `12b66c0` (gates listavam 13 falsas violações); `12b66c0` + correções | passou, com correção e limite |
+| D1 | Subida da `copia-a` duas vezes; login do cliente | `12b66c0` + correções | passou |
+| D2-3 | Worktree `copia-b`; chamado triado como Financeiro / Urgente; anexo só na `copia-a`; a `copia-b` não lista | `12b66c0` + correções | passou (por HTTP) |
+| D4 | Caixa-preta do repositório base, 51 de 51, nas duas cópias | `12b66c0` + correções | passou |
+| D5 | `./scripts/gates.sh` com código 0; `kit-gates` com código 0 | `12b66c0` + correções | passou |
+| D6 | Exemplos R1 a R7 fazem os gates falharem; `desfazer` deixa o `git status` limpo | `12b66c0` + correções | passou |
+| D7 | Hook bloqueia o erro de tipo e a variável sem uso, na cópia e na worktree | `12b66c0` + correções | passou |
+| D8 | Nenhuma supressão; nenhuma exclusão de `api/src` ou `web/src` | `12b66c0` + correções | passou |
+| D9 | Derrubar a `copia-b` não afeta a `copia-a`; a `copia-b` volta | `12b66c0` + correções | passou |
+| D10 | `AGENTS.md` com 60 linhas; hashes do registro conferidos pela R7 | `12b66c0` + correções | passou |
+| D11 | `ls -d` das pastas e entradas fixas | `12b66c0` + correções | passou |
+| D12 | Teste de contrato do front contra as duas cópias | `12b66c0` + correções | passou |
+| D13 | Token assinado sem `role` → 401 | `12b66c0` + correções | passou |
+| D14 | Clone raso roda os gates com o aviso da R7 e código 0 | `12b66c0` + correções | passou |
+| E | Limpeza provada | — | passou |
+
+### A. Caminho com espaço e acento — passou
+
+- **Comando:** `git clone <repositório local> "<revalidação>/minha cópia/balcão"`; na pasta,
+  `./scripts/up.sh` duas vezes; login e chamado (abaixo); `./scripts/gates.sh`; o commit com erro
+  de tipo do passo 7; `./scripts/down.sh --purge`.
+- **Evidência:** antes da subida, `git config core.hooksPath` sem valor. Primeira subida com código
+  0 em 20 s, identidade `balcao-balcao-ed4e06c5ef` (o acento some do nome do projeto do Compose),
+  `Anexos: <revalidação>/minha cópia/balcão/.balcao/uploads`; segunda com código 0 em 10 s,
+  "dependências em dia" e "seed já aplicada"; `git status --porcelain` vazio. Login do cliente: 200,
+  `role: customer`; "Fatura em dobro, urgente": 201, triado em 1,5 s como `billing` / `urgent`; anexo
+  `.txt` em `multipart`: 201, e o arquivo aparece em `.balcao/uploads` da cópia. Gates: código 0,
+  `gates ok (15 verificações, nenhuma violação)`. Commit com `total: number = 'muitos'`: código 1,
+  `G1 api/src/services/teste-hook.ts`, "COMMIT NÃO FEITO", `HEAD` no mesmo commit. `--purge`:
+  código 0, três processos encerrados (SIGTERM), container removido, volume apagado ("conferido"),
+  `.balcao/` apagada; nenhum container, volume ou processo da cópia depois.
+- O fluxo D inteiro também rodou em `<revalidação>/minha cópia/copia-a` e `.../copia-b`.
+
+### B. `core.hooksPath` global de terceiros — passou, com correção
+
+- **Comando:** um arquivo de configuração temporário com `[core] hooksPath = <hooks-terceiros>`, onde
+  `<hooks-terceiros>/pre-commit` só anota que rodou; `GIT_CONFIG_GLOBAL=<esse arquivo>` em todos os
+  comandos (a configuração real do usuário não foi tocada). Clone novo; `git config --show-scope
+  core.hooksPath` → `global <hooks-terceiros>`; `./scripts/up.sh`; o commit com erro de tipo;
+  `./scripts/up.sh` de novo.
+- **Em `12b66c0`:** subida com código 0; o hook do repositório bloqueou o commit (código 1, `G1
+  api/src/services/teste-hook.ts`, "COMMIT NÃO FEITO") e o `pre-commit` de terceiros **não** rodou.
+  Mas o aviso era enganoso, como se a configuração global tivesse sido alterada:
+
+  ```text
+  aviso: core.hooksPath era "<hooks-terceiros>" e foi trocado; os hooks de lá não rodam mais. Desfazer: git config --unset core.hooksPath
+  ```
+
+  **Correção** (`scripts/up.sh`): a subida lê também `git config --local core.hooksPath` e, quando o
+  valor em vigor não é o da cópia, diz que vem da configuração global ou do sistema. Documentada em
+  [gates.md](gates.md#hook-de-pre-commit).
+- **Em `12b66c0` + correções:** mesma subida (código 0), agora com
+
+  ```text
+  hook de pre-commit ativo: core.hooksPath=.githooks (tipos e lint antes de cada commit, em todas as worktrees)
+  aviso: core.hooksPath global ou do sistema ("<hooks-terceiros>") não foi alterado, mas nesta cópia o do repositório vence: os hooks de lá não rodam aqui (nos outros repositórios, nada muda). Desfazer: git config --unset core.hooksPath
+  ```
+
+  `git config --show-origin --get-all core.hooksPath` lista o global intacto e `.githooks` em
+  `.git/config`. Commit com erro de tipo: código 1, `G1 api/src/services/teste-hook.ts`, "COMMIT NÃO
+  FEITO"; o `pre-commit` de terceiros não rodou; o arquivo de configuração global continuou igual.
+  A segunda subida não repete o aviso: o valor em vigor já é `.githooks` (limite aceito).
+
+### C. Node fora do asdf e asdf sem a versão — passou, com correção e limite
+
+- **Node 22 de outra origem:** a máquina não tem nenhum (`ls ~/.nvm`: não existe; `which -a node`:
+  o shim do asdf e `/usr/bin/node`; `/usr/bin/node --version` → `v18.19.1`; `/usr/local/bin/node` não
+  existe). Nada foi instalado. Fica como [limite aceito](pontos-em-aberto.md#limites-aceitos).
+- **Node 18 do sistema à frente, sem asdf** (`PATH` sem nenhuma entrada do asdf):
+  - subida: código 1, `ERRO na etapa "pré-requisitos": Node.js >= 22 é necessário; \`node -v\`
+    respondeu: v18.19.1`, "nada foi alterado" (igual em `12b66c0` e depois da correção);
+  - gates em `12b66c0`: **defeito**. Nenhuma recusa: rodou `npm ci` com o Node 18 e terminou com
+    código 1 e 13 linhas `<ID> <arquivo>` falsas (G3, G4, G6, G7, G8, G9, G10, R5), todas de
+    ferramentas que não executaram ("dependency-cruiser não executou ... Node.js v18.19.1"). Um
+    agente leria isso como violação de código.
+  - **Correção:** a conferência da versão saiu da subida para `scripts/lib/comum.sh` (função
+    `exigir_node`), usada pela subida e por `./scripts/gates.sh`, que agora recusa antes de instalar
+    ou verificar qualquer coisa e sai com o código 4, novo. Teste em
+    `scripts/gates/coletores.test.mjs` (um `node` falso à frente do `PATH`: Node 18 e shim do asdf
+    sem a versão → código 4, sem `==> dependências`). Documentada em
+    [gates.md](gates.md#como-rodar) e [ambiente.md](ambiente.md#solução-de-problemas);
+  - gates em `12b66c0` + correções: código 4, `erro: Node.js >= 22 é necessário; \`node -v\`
+    respondeu: v18.19.1` e "Nenhuma verificação rodou (código 4)"; nada criado na cópia.
+- **asdf sem a versão do `.tool-versions`** (`ASDF_NODEJS_VERSION=22.0.0`, não instalada):
+  - em `12b66c0`: subida com código 1, `Node.js >= 22 é necessário; \`node -v\` respondeu: No preset
+    version installed for command node` (a causa real, o asdf sem a versão, ficava implícita); gates
+    com código 1 e só a mensagem do asdf;
+  - em `12b66c0` + correções: subida com código 1 e gates com código 4, os dois com `o node do PATH
+    não executa; \`node -v\` respondeu: No preset version installed for command node` e "Com asdf:
+    \`asdf install nodejs\` na raiz instala a versão do .tool-versions. Qualquer Node.js 22 ou mais
+    novo no PATH também serve."
+- **Binário do Node 22 direto no `PATH`, sem o shim do asdf** (a pasta `bin` da instalação do asdf à
+  frente e nenhuma entrada de shim no `PATH`; o mais perto de um Node de outra origem nesta máquina),
+  em `12b66c0` + correções: subida com código 0 em 19 s; gates com código 0 (`gates ok (15
+  verificações, nenhuma violação)`); commit com erro de tipo bloqueado (código 1, `G1
+  api/src/services/teste-hook.ts`); `--purge` com código 0.
+
+### D. Fluxo do avaliador de novo — passou
+
+Em `<revalidação>/minha cópia/copia-a` (clone) e `.../copia-b` (worktree), commit `12b66c0` +
+correções. A caixa-preta é a do repositório base: `git clone
+https://github.com/devfullcycle/mba-ia-desafio-harness-legado base-oficial` (`e515681`; a `blackbox/`
+é idêntica à deste repositório, `diff -r` sem diferença), rodada com `ASDF_NODEJS_VERSION=22.23.5`
+por estar fora do repositório.
+
+- **D1:** `./scripts/up.sh` com código 0 em 20 s (`seed ok`, `API: http://localhost:4000`,
+  `Front: http://localhost:5173`); de novo, código 0 em 10 s ("dependências em dia", "seed já
+  aplicada"); `git status --porcelain` vazio. Login do cliente: 200, `role: customer`.
+- **D2 e D3:** `git worktree add ../copia-b` e subida com código 0 em 20 s: "porta 4000 ocupada,
+  usando 4001", `API: http://localhost:4001`, `Front: http://localhost:5174`, banco em outra porta,
+  anexos na pasta da `copia-b`. Na `copia-a`, "Fatura em dobro, urgente" triado em 1,5 s como
+  `billing` / `urgent`, anexo 201, arquivo só em `copia-a/.balcao/uploads`. Na `copia-b`, chamado
+  próprio triado em 2 s (`account` / `high`), anexo só na pasta dela; `GET /api/tickets` lista 4
+  chamados, nenhum "Fatura em dobro"; `GET /api/tickets/<id da copia-a>` → 404 `not_found`. O Vite de
+  cada cópia serve `"VITE_API_URL"` com a API da própria cópia, e o preflight CORS devolve a origem do
+  front da própria cópia.
+- **D4:** em `base-oficial/blackbox`, `npm ci`; `API_URL=<API> npm test` contra 4000 e 4001: `Test
+  Files 8 passed (8)`, `Tests 51 passed (51)`, código 0 nas duas.
+- **D5:** `./scripts/gates.sh` código 0, `gates ok (15 verificações, nenhuma violação)`;
+  `bash kit-gates/verificar.sh . "./scripts/gates.sh"` código 0, `barrada: 19`, "todas as violacoes
+  foram barradas"; `git status --porcelain` vazio depois dos dois.
+- **D6:** para cada ID, `./scripts/violacao.sh <ID> aplicar`, `./scripts/gates.sh`,
+  `./scripts/violacao.sh <ID> desfazer`; todos com código 1 e `git status --porcelain` vazio depois:
+
+  | ID | Linhas na lista final |
+  |---|---|
+  | R1 | `R1 web/src/api/endereco-do-anexo.ts`, `G10` do mesmo arquivo |
+  | R2 | `R2 api/src/jobs/limpeza-de-anexos.ts`, `G10` do mesmo arquivo |
+  | R3 | `R3 api/src/services/prazo-sem-checagem.ts`, `G1` e `G10` do mesmo arquivo |
+  | R4 | `R4 api/prisma/AGENTS.md` |
+  | R5 | `R5 api/src/services/modo-de-ia.ts`, `G10` do mesmo arquivo |
+  | R6 | `R6 api/src/http/routes/manutencao.ts`, `G10` do mesmo arquivo |
+  | R7 | `R7 docs/incidentes.md` |
+
+- **D7:** os dois commits do enunciado (passo 7 acima), na `copia-a` e na `copia-b`: tipo errado →
+  código 1, `G1 api/src/services/teste-hook.ts`; variável sem uso → código 1,
+  `G2 api/src/services/teste-hook.ts`; "COMMIT NÃO FEITO" nos quatro; `HEAD` igual e
+  `git status --porcelain` vazio depois.
+- **D8:** `git grep -n -E "eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck" -- api/src web/src`
+  → nada (código 1). Nas configs, as mesmas exceções que definem regras (`src/config/**` na G5,
+  `src/repositories/**` na R2) e só `dist` excluído; nenhum `ignore` de `src` no knip.
+- **D9:** `./scripts/down.sh` na `copia-b`: código 0, três processos encerrados, container removido,
+  volume preservado; API da `copia-b` sem resposta. A `copia-a` seguiu: health 200
+  (`{"status":"ok","db":"ok"}`), front 200, chamado novo triado (`technical` / `medium`). A `copia-b`
+  subiu de novo em 15 s nas mesmas portas ("mantida da subida anterior desta cópia"), health 200.
+- **D10:** `wc -l AGENTS.md` → 60; `CLAUDE.md` começa com `@AGENTS.md`. Os hashes das 26 entradas de
+  [incidentes.md](incidentes.md) foram conferidos pela [R7](gates.md#r7) dentro dos gates do D5
+  (existe, é ancestral de `HEAD`, altera o arquivo-chave), sem conferência manual.
+- **D11:** `ls -d api/src/config api/src/domain api/src/http api/src/services api/src/repositories
+  api/src/integrations api/src/main.ts api/src/jobs/triage-worker.ts web/src web/src/main.tsx` → as
+  dez, código 0.
+- **D12:** `API_URL=<API> node scripts/contrato-front/contrato-front.mjs` em cada cópia, contra a
+  própria API: código 0 nas duas (login, listagem, detalhe, estatísticas e o resto do roteiro);
+  `git status --porcelain` vazio.
+- **D13:** token assinado com o `JWT_SECRET` da cópia, com o `sub` do cliente e sem `role`:
+  `GET /api/tickets` → 401 `{"error":"unauthorized","message":"Token inválido"}`; o token do login,
+  na mesma hora, → 200.
+- **D14:** `git clone --depth 1 file://<copia-a> raso`; `git rev-parse --is-shallow-repository` →
+  `true`, um commit no histórico; `./scripts/gates.sh` → código 0, com
+
+  ```text
+  ==> avisos (não reprovam)
+  aviso: R7 docs/incidentes.md clone raso: registro de incidentes não conferido; `git fetch --unshallow` para conferir
+
+  gates ok (15 verificações, nenhuma violação; 1 aviso(s) acima)
+  ```
+
+### E. Limpeza — passou
+
+`./scripts/down.sh --purge` na `copia-b` (a `copia-a` seguiu com health 200) e depois na `copia-a`,
+nos clones dos cenários A, B e C, todos com código 0; `git worktree remove ../copia-b` e
+`git branch -d copia-b`; o log do `kit-gates` desta rodada e as pastas `<revalidação>` e
+`base-oficial` apagados. Depois: `docker ps -a --filter name=balcao-` vazio;
+`docker volume ls --filter name=balcao-` só com o volume da pasta de desenvolvimento
+(`balcao-mba-ia-desafio-harness-legado-06d22fcc48_pgdata`); nenhum processo com a pasta da
+revalidação; portas 4000, 4001, 5173 e 5174 livres. Containers de outros projetos não foram tocados.
 
 ## Apêndice: violações escritas à mão
 

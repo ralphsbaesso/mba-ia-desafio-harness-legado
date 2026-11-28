@@ -293,7 +293,9 @@ Configure na cópia (ou com `--global`, para todas): `git config user.name "<nom
 **Node gerenciado por asdf.** `.tool-versions` fixa o Node da cópia. Os scripts entram na raiz antes
 de chamar `node`, então o shim do asdf encontra a versão; se ela não estiver instalada, o asdf recusa
 ("No preset version installed for command node"): `asdf install nodejs` na raiz instala a do arquivo. Qualquer Node
-22 ou superior no `PATH` também serve.
+22 ou superior no `PATH` também serve. Sem ele (shim sem a versão, `node` ausente ou de outra
+versão major), a subida falha na etapa "pré-requisitos" e `./scripts/gates.sh` sai com código 4,
+sem instalar nem verificar nada; os dois mostram o que `node -v` respondeu.
 
 **Contas da seed removidas ou alteradas à mão.** A seed considera o banco semeado se
 `admin@balcao.dev` existe. Sem o admin e com as outras contas, ela falha na unicidade e a subida

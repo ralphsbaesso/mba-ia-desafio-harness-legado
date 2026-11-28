@@ -148,7 +148,8 @@ nunca encerre o processo que está nela, ele pode ser de outra cópia.
 
 `./scripts/gates.sh` roda todas as verificações, mesmo quando uma falha, e termina com uma linha
 `<ID> <arquivo>` por violação (dependência sem uso traz também o nome dela) e `gates ok` ou o resumo.
-Sai com 0 só sem violação. Não precisa de ambiente no ar; instala as dependências com `npm ci` se
+Sai com 0 só sem violação (sem Node.js 22 no `PATH`, recusa com código 4 antes de verificar
+qualquer coisa). Não precisa de ambiente no ar; instala as dependências com `npm ci` se
 faltarem. A saída bruta de cada ferramenta fica na pasta `.balcao/` da cópia. Detalhe de cada regra (o que
 pega, o que fica de fora e por quê, como reproduzir): [docs/gates.md](docs/gates.md), âncora = ID em
 minúsculas (ex.: `docs/gates.md#g6`).
@@ -240,6 +241,8 @@ em [docs/gates.md](docs/gates.md#hook-de-pre-commit).
 
 **Atenção:** `core.hooksPath` é configuração do repositório inteiro, não de uma worktree: vale para
 todas as worktrees e, enquanto estiver configurado, os hooks que você tinha em `.git/hooks/` não rodam.
+Um `core.hooksPath` global (Husky, ferramenta corporativa) não é alterado: só deixa de valer nesta
+cópia, e a primeira subida avisa.
 Para desfazer (a próxima `./scripts/up.sh` ativa de novo):
 
 ```bash
@@ -284,7 +287,7 @@ Guiadas pela saída dos gates, sem afrouxar regra nem mudar a API (caixa-preta 5
 - **`docs/`** guarda o detalhe, com um índice: [docs/ambiente.md](docs/ambiente.md) (subida, isolamento,
   variáveis, problemas comuns), [docs/arquitetura.md](docs/arquitetura.md) (camadas e onde entra cada
   tipo de código novo), [docs/gates.md](docs/gates.md) (cada regra), specs e tarefas que guiaram o
-  trabalho, [docs/pontos-em-aberto.md](docs/pontos-em-aberto.md) (decisões pendentes) e
+  trabalho, [docs/pontos-em-aberto.md](docs/pontos-em-aberto.md) (limites aceitos e decisões pendentes) e
   [docs/linha-de-base.md](docs/linha-de-base.md) (o legado medido antes de qualquer mudança).
 
 ## Registro de incidentes

@@ -37,10 +37,10 @@
 | [arquitetura.md](arquitetura.md) | Camadas da API e do front, sentido das dependências, onde entra cada tipo de código novo, erros de domínio → HTTP, worker, decisões |
 | [gates.md](gates.md) | Regras G1 a G10 e R1 a R7: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
 | [incidentes.md](incidentes.md) | Erros reais dos agentes, a mudança no harness que barra cada um e o hash do commit dela |
-| [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências, limites conhecidos e suspeitas para o dono do repositório reavaliar |
+| [pontos-em-aberto.md](pontos-em-aberto.md) | O que ainda depende de decisão do dono, os limites que ele aceitou (2026-11-28) e o que mudou na API |
 | [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
 | [auditoria-claude-md.md](auditoria-claude-md.md) | Cada afirmação do `CLAUDE.md` legado conferida contra o repositório: o que era verdade, o que mentia e para onde foi |
-| [validacao-final.md](validacao-final.md) | Os onze passos do fluxo do avaliador num clone novo: comando, evidência e resultado de cada um (2026-11-28) |
+| [validacao-final.md](validacao-final.md) | Os onze passos do fluxo do avaliador num clone novo: comando, evidência e resultado de cada um (2026-11-28); revalidação depois dos ajustes (caminho com espaço e acento, `core.hooksPath` global, Node fora do asdf, fluxo de novo) |
 
 A porta de entrada para agentes é o [`AGENTS.md`](../AGENTS.md) da raiz, que aponta para cá; para
 humanos (rodar, gates, decisões), o [`README.md`](../README.md), que resume estes documentos e também

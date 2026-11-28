@@ -47,7 +47,11 @@ executor Node (`scripts/gates/executar.mjs`), que roda as verificações de
 `scripts/gates/verificacoes.mjs` em paralelo, todas, mesmo quando uma falha.
 
 Código de saída: 0 sem violação; 1 com violação; 2 opção desconhecida; 3 erro interno do executor
-(o resultado não vale e nenhuma lista é impressa).
+(o resultado não vale e nenhuma lista é impressa); 4 sem Node.js 22 ou mais novo no `PATH` (o
+`node` falta, é de outra versão ou é um shim do asdf sem a versão do `.tool-versions` instalada):
+recusa antes de instalar ou verificar qualquer coisa e diz o que `node -v` respondeu. Sem essa
+recusa, um Node antigo fazia vitest, knip e dependency-cruiser quebrarem, e cada quebra saía como
+violação.
 
 ## Como ler a saída
 
@@ -108,7 +112,9 @@ mensagem própria.
   `chmod -x`); a subida repõe com `chmod +x` e avisa, e falha se não conseguir.
 - **`core.hooksPath` substitui `.git/hooks`:** enquanto estiver configurado, os hooks que você tinha
   em `.git/hooks/` não rodam (nenhum deles, não só o pre-commit). A subida avisa quando troca um valor
-  anterior e quando há hook próprio executável em `.git/hooks/` (fora os `.sample`). Para desfazer: `git config --unset core.hooksPath` (a próxima subida ativa de novo).
+  anterior e quando há hook próprio executável em `.git/hooks/` (fora os `.sample`). Um
+  `core.hooksPath` global ou do sistema (Husky, ferramenta corporativa) não é alterado: o valor do
+  repositório vence só nesta cópia, os hooks de lá não rodam aqui, e a subida diz isso. Para desfazer: `git config --unset core.hooksPath` (a próxima subida ativa de novo).
 - **Projeto inteiro, como está no disco:** o hook verifica a árvore de trabalho, não o conteúdo em
   stage. Erro num arquivo modificado ou novo que não entra no commit também bloqueia (a mensagem
   avisa); corrija, ou guarde o arquivo fora da cópia. **Limite conhecido:** arquivo com erro em stage,

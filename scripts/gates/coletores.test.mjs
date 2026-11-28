@@ -684,3 +684,23 @@ test('executor: erro interno sai com código 3 e diz que o resultado não vale',
   assert.match(r.stderr, /erro interno do executor: .*ENOTDIR/)
   assert.doesNotMatch(r.stdout, /==> violações/)
 })
+
+// Um `node` falso à frente do PATH: Node 18 (responde a -v, recusa o -e da conferência) e shim do
+// asdf sem a versão instalada (falha já no -v). gates.sh tem de recusar antes de npm ci e coletores.
+for (const [caso, corpo, esperado] of [
+  ['Node de outra versão major', 'case "$1" in -v) echo v18.19.1 ;; *) exit 1 ;; esac', /Node\.js >= 22 é necessário; `node -v` respondeu: v18\.19\.1/],
+  ['shim do asdf sem a versão', 'echo "No preset version installed for command node" >&2; exit 126', /o node do PATH não executa; `node -v` respondeu: No preset version installed[\s\S]*asdf install nodejs/],
+]) {
+  test(`gates.sh: ${caso} sai com código 4, sem instalar nem verificar nada`, (t) => {
+    const dir = pastaTemporaria(t)
+    fs.writeFileSync(path.join(dir, 'node'), `#!/bin/sh\n${corpo}\n`, { mode: 0o755 })
+    const r = spawnSync('bash', [path.join(RAIZ, 'scripts', 'gates.sh')], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${dir}:/usr/bin:/bin` },
+    })
+    assert.equal(r.status, 4)
+    assert.match(r.stderr, esperado)
+    assert.match(r.stderr, /Nenhuma verificação rodou \(código 4\)/)
+    assert.doesNotMatch(r.stdout, /==> dependências|==> gates|==> violações/)
+  })
+}

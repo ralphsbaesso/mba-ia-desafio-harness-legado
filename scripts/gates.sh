@@ -16,7 +16,8 @@ Roda os gates desta cópia (a que contém o script) e termina com uma linha por 
               acusar), para o hook de pre-commit
   -h, --help  mostra este uso
 Saída: 0 sem violação; 1 com violação; 2 opção desconhecida; 3 erro interno do executor
-(o resultado não vale). Cada verificação tem prazo: a que estoura vira violação.'
+(o resultado não vale); 4 sem Node.js 22 ou mais novo no PATH (nada verificado). Cada verificação
+tem prazo: a que estoura vira violação.'
 
 RAPIDO=""
 for arg in "$@"; do
@@ -36,6 +37,13 @@ done
 # shellcheck source=lib/comum.sh
 source "$(cd "$(dirname "$0")" && pwd -P)/lib/comum.sh" || exit 1
 entrar_na_copia "$0" || exit 1
+# Sem o Node certo nada roda: recusar aqui, antes de qualquer npm ci, em vez de listar como
+# violação as ferramentas que quebram.
+if ! exigir_node; then
+  aviso "erro: $NODE_PROBLEMA"
+  aviso "Nenhuma verificação rodou (código 4): corrija o Node e rode ./scripts/gates.sh de novo."
+  exit 4
+fi
 identificar_copia || exit 1
 
 # Uma pasta por execução: duas rodadas simultâneas na mesma cópia não se atropelam.

@@ -64,9 +64,7 @@ trap 'exit 129' HUP
 # ---------------------------------------------------------------------------------------------
 etapa "pré-requisitos"
 command -v git >/dev/null 2>&1 || falhar "git não encontrado no PATH. Instale o Git."
-command -v node >/dev/null 2>&1 || falhar "node não encontrado no PATH. Instale o Node.js 22 LTS (versão em .tool-versions)."
-node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' 2>/dev/null ||
-  falhar "Node.js >= 22 é necessário; \`node -v\` respondeu: $(node -v 2>&1 | head -n 1)"
+exigir_node || falhar "$NODE_PROBLEMA"
 command -v npm >/dev/null 2>&1 || falhar "npm não encontrado no PATH (vem com o Node.js)."
 command -v docker >/dev/null 2>&1 || falhar "docker não encontrado no PATH. Instale o Docker."
 if ! ERRO_DOCKER=$(docker info 2>&1 >/dev/null); then
@@ -150,7 +148,10 @@ if [ -d "$RAIZ/.githooks" ]; then
   fi
   # Hooks próprios em .git/hooks: lidos ANTES de gravar core.hooksPath (depois disso, --git-path hooks
   # já devolveria .githooks). O diretório comum serve a todas as worktrees.
+  # O valor em vigor pode vir da config global ou do sistema (Husky, ferramenta corporativa): aí o
+  # valor gravado no repositório só vence nesta cópia, e o global continua valendo nos outros.
   HOOKS_ANTES=$(git_da_copia config core.hooksPath 2>/dev/null) || HOOKS_ANTES=""
+  HOOKS_LOCAL=$(git_da_copia config --local core.hooksPath 2>/dev/null) || HOOKS_LOCAL=""
   DIR_COMUM=$(git_da_copia rev-parse --git-common-dir 2>/dev/null) || DIR_COMUM=""
   case $DIR_COMUM in
     '') ;;
@@ -168,7 +169,11 @@ if [ -d "$RAIZ/.githooks" ]; then
     falhar "não foi possível gravar core.hooksPath (git config core.hooksPath .githooks)"
   info "    hook de pre-commit ativo: core.hooksPath=.githooks (tipos e lint antes de cada commit, em todas as worktrees)"
   if [ -n "$HOOKS_ANTES" ] && [ "$HOOKS_ANTES" != .githooks ]; then
-    info "    aviso: core.hooksPath era \"$HOOKS_ANTES\" e foi trocado; os hooks de lá não rodam mais. Desfazer: git config --unset core.hooksPath"
+    if [ "$HOOKS_LOCAL" = "$HOOKS_ANTES" ]; then
+      info "    aviso: core.hooksPath desta cópia era \"$HOOKS_ANTES\" e foi trocado; os hooks de lá não rodam mais. Desfazer: git config --unset core.hooksPath"
+    else
+      info "    aviso: core.hooksPath global ou do sistema (\"$HOOKS_ANTES\") não foi alterado, mas nesta cópia o do repositório vence: os hooks de lá não rodam aqui (nos outros repositórios, nada muda). Desfazer: git config --unset core.hooksPath"
+    fi
   fi
   if [ -n "$HOOKS_PROPRIOS" ]; then
     info "    aviso: hooks próprios em .git/hooks (${HOOKS_PROPRIOS# }) deixam de rodar enquanto core.hooksPath estiver ativo. Desfazer: git config --unset core.hooksPath"
