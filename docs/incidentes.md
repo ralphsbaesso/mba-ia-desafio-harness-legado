@@ -49,6 +49,10 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
 | I-24 | Sinal na janela spawn→registro e líder zumbi "vivo" | dado/sessão | `01d297f` | `scripts/lib/processo.mjs` | barreira nova |
 | I-25 | R6 acusando o `Response` global do fetch | gate falso | `dd8efb2` | `scripts/gates/plugin-eslint.mjs` | barreira nova |
 | I-26 | R7 com `####`, cerca sem fechar e aviso sem rastro | gate falso / gate que escapa | `b76b20d` | `scripts/gates/incidentes.mjs` | barreira nova |
+| I-27 | Teste de contrato do front com host qualquer, JWT no disco e listagem vazia | dado/sessão / gate que escapa | `12b66c0` | `scripts/contrato-front/contrato-front.mjs` | barreira nova |
+| I-28 | Gates sem conferir o Node, listando violações falsas | gate falso | `37673ba` | `scripts/gates.sh` | barreira nova |
+| I-29 | Aviso de `core.hooksPath` global dizendo "foi trocado" | documento | `37673ba` | `scripts/up.sh` | barreira nova (mensagem, sem teste) |
+| I-30 | Código de saída medido depois de pipe, apesar do aviso da I-23 | processo | `37673ba` | `AGENTS.md` | só aviso |
 
 ## Modelo de entrada
 
@@ -288,6 +292,37 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   `scripts/gates/coletores.test.mjs` (aviso de coletor não vira violação). Barreira nova.
 - **Commit:** `b76b20d` · `scripts/gates/incidentes.mjs`
 
+### I-27 · Teste de contrato do front com host qualquer, JWT no disco e listagem vazia (tarefa 24)
+
+- **O que aconteceu:** o agente da tarefa 24 escreveu a primeira versão do teste de contrato do front
+  com três falhas, apontadas pela revisão de QA: aceitava qualquer `API_URL`, enviando as senhas da seed
+  e criando dados em qualquer host; gravava o JWT do login no arquivo gerado; e passava com a listagem
+  de chamados vazia (um array vazio cabe em qualquer `X[]` e não confere o tipo do item). Corrigido
+  antes do commit.
+- **Mudança no harness:** `scripts/contrato-front/contrato-front.mjs`: `HOSTS_LOCAIS` (localhost,
+  127.0.0.1, [::1]), e host de fora é erro de uso ("só roda contra a cópia local"); `redirect: 'error'`
+  nas chamadas; o token do login vira `MARCADOR_DO_TOKEN` antes de ir para o disco; listagem sem item é
+  erro ("Array vazio cabe em qualquer `X[]`"). `scripts/contrato-front/contrato-front.test.mjs`: testes
+  de host que não é local, de redirecionamento não seguido, de que o token não chega ao texto gerado e
+  de listagem vazia como erro. Barreira nova.
+- **Commit:** `12b66c0` · `scripts/contrato-front/contrato-front.mjs`
+
+### I-28 · Gates sem conferir o Node, listando violações falsas (tarefa 25)
+
+- **O que aconteceu:** erro do harness das tarefas anteriores: a subida conferia a versão do Node, os
+  gates não. Com o Node 18 do sistema à frente no `PATH`, ou com o shim do asdf sem a versão instalada,
+  `./scripts/gates.sh` instalava dependências e listava 13 linhas `<ID> <arquivo>` falsas, de
+  ferramentas que nem executaram. Achado pelo agente da tarefa 25 na revalidação, ao testar o Node fora
+  do asdf (cenário C de `docs/validacao-final.md`).
+- **Mudança no harness:** `scripts/lib/comum.sh`: `exigir_node` (Node.js 22 ou mais novo no `PATH`,
+  com a mensagem do que achou: `node` ausente, que não executa ou de outra versão), chamada pelo
+  `scripts/gates.sh` e pelo `scripts/up.sh`. Os gates recusam logo depois de entrar na cópia, antes de
+  qualquer `npm ci`, com código 4 e "Nenhuma verificação rodou (código 4)".
+  `scripts/gates/coletores.test.mjs`: dois testes com um `node` falso à frente do `PATH` (Node 18 e
+  shim do asdf sem a versão), que exigem código 4 e nenhum bloco de dependências, gates ou violações.
+  Barreira nova.
+- **Commit:** `37673ba` · `scripts/gates.sh`
+
 ## Correção do legado
 
 ### I-17 · Testes de integração quebrados, avisados pelo G1
@@ -321,6 +356,19 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   `scripts/gates/agents-md.mjs`: `MAX_LINHAS = 60` e a conferência de que todo caminho citado existe no
   repositório.
 - **Commit:** `86417c7` · `scripts/gates/agents-md.mjs`
+
+### I-29 · Aviso de `core.hooksPath` global dizendo "foi trocado" (tarefa 25)
+
+- **O que aconteceu:** com `core.hooksPath` definido na configuração global, a subida dizia que o valor
+  "era ... e foi trocado", como se a configuração global do usuário tivesse sido alterada; só o valor do
+  repositório tinha sido gravado. Mensagem que enganava, escrita numa tarefa anterior. Achado pelo agente
+  da tarefa 25 na revalidação com `GIT_CONFIG_GLOBAL` simulado (cenário B de `docs/validacao-final.md`).
+- **Mudança no harness:** `scripts/up.sh`, etapa do hook: lê também `git config --local core.hooksPath`
+  e separa os dois casos. Valor local: "core.hooksPath desta cópia era ... e foi trocado". Valor global
+  ou do sistema: "não foi alterado, mas nesta cópia o do repositório vence [...] (nos outros
+  repositórios, nada muda)". Mensagem corrigida, sem teste automatizado: o `up.sh` não tem suíte, e a
+  correção foi provada reexecutando o cenário.
+- **Commit:** `37673ba` · `scripts/up.sh`
 
 ## Processo
 
@@ -363,6 +411,17 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   comando de bash no zsh; depende de ele ler o `AGENTS.md`.
 - **Commit:** `c81de9e` · `AGENTS.md`
 
+### I-30 · Código de saída medido depois de pipe, apesar do aviso da I-23
+
+- **O que aconteceu:** mesmo depois do aviso da I-23, os agentes de três tarefas seguidas (21, 23 e 24)
+  mediram `$?` depois de um pipe (`./scripts/gates.sh | tail; echo $?`) e leram o código do `tail`.
+  Todos perceberam e repetiram a medição; não há resultado errado registrado. O aviso da I-23 não falava
+  de pipe: a prova de que ele não bastava.
+- **Mudança no harness:** `AGENTS.md`, as duas linhas do aviso de shell reescritas: a segunda diz que
+  "Código de saída nunca se mede depois de pipe" (`cmd | tail; echo $?` dá o do `tail`) e manda
+  redirecionar para arquivo antes de ler o `$?`. Só aviso: nada impede a medição errada.
+- **Commit:** `37673ba` · `AGENTS.md`
+
 ## Erros observados sem mudança no harness
 
 Material para a reavaliação do dono; nenhum destes tem mudança no harness que impeça a repetição.
@@ -371,6 +430,13 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   o incidente citar "o hash do commit desta mudança" no mesmo commit da mudança, o que é impossível (um
   commit não cita o próprio hash). Pego pela revisão das specs e corrigido para dois commits.
   Faltaria: nada automático; a R7 agora barraria um hash inventado.
+- **Proibição que o próprio pedido contradiz** (orquestrador, tarefa 21): as instruções ao agente
+  diziam "não edite `docs/incidentes.md`", e depois o orquestrador pediu ao mesmo agente a correção de
+  uma linha desse arquivo. O controle de permissões negou a edição, e a linha só foi corrigida na
+  tarefa seguinte. Faltaria: instruções ao subagente sem proibição que o próprio pedido contradiga.
+- **Scratchpad compartilhado com restos de outros agentes** (tarefa 25): a pasta temporária tinha
+  restos de agentes anteriores, e um `git clone` falhou porque a pasta de destino já existia. O agente
+  passou a usar uma subpasta própria. Faltaria: cada agente de validação receber uma pasta exclusiva.
 - **`node` sem versão fora da cópia na validação** (tarefa 18): os ouvintes `node -e` que ocupariam as
   portas 4000 e 5173 foram lançados numa pasta sem `.tool-versions`; o asdf recusou ("No version is set
   for command node") e a primeira rodada do teste de porta ocupada não testou nada. Percebido pela saída
@@ -380,8 +446,9 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   `.tool-versions`. A tarefa 04 repetiu o erro com a armadilha já documentada em `docs/pontos-em-aberto.md`
   pela tarefa 03: documentação não bastou. Os scripts entram na raiz antes de chamar `node`
   (`entrar_na_copia`, em `scripts/lib/comum.sh`) e `docs/ambiente.md` explica o asdf, mas nada avisa
-  quem roda `node` à mão fora da cópia. Faltaria: aviso no `AGENTS.md` para rodar `node` de dentro da
-  cópia.
+  quem roda `node` à mão fora da cópia. As tarefas 24 e 25 repetiram o erro (`node` rodado fora do
+  repositório, recusado pelo asdf): a documentação continua não bastando. Faltaria: aviso no
+  `AGENTS.md` para rodar `node` de dentro da cópia.
 - **Config endurecida mudando o que o legado aceitava** (tarefa 02): `AI_MODE` virou enum e um valor
   desconhecido passou a derrubar a subida, quando o legado caía em `fake`; pego pela revisão de QA
   (S-02/U-02). Corrigido no código e no teste da aplicação (`api/src/config/env.test.ts`, que G3 roda),
