@@ -19,6 +19,8 @@ services:
       interval: 1s
       timeout: 3s
       retries: 60
+      # A primeira inicialização (initdb) em máquina lenta não gasta as tentativas.
+      start_period: 60s
 
 volumes:
   pgdata:
