@@ -222,7 +222,9 @@ Resultado esperado: `barrada` em todas as violações e código de saída 0. Det
 `.githooks/pre-commit` roda `./scripts/gates.sh --rapido` (tipos e lint em `api/` e `web/`: G1, G2 e o
 que o mesmo lint acusa, G5, G6, G10, R1 e R2) e bloqueia o commit se algo falhar, com a lista
 `<ID> <arquivo>`. É ativado pela subida (`git config core.hooksPath .githooks`); num clone novo, antes
-da primeira subida, não há hook. Detalhe em [docs/gates.md](docs/gates.md#hook-de-pre-commit).
+da primeira subida, não há hook. O hook só roda com a identidade do Git configurada (`user.name` e
+`user.email`): sem ela, o `git commit` para antes, em "Author identity unknown", e a subida avisa. Detalhe
+em [docs/gates.md](docs/gates.md#hook-de-pre-commit).
 
 **Atenção:** `core.hooksPath` é configuração do repositório inteiro, não de uma worktree: vale para
 todas as worktrees e, enquanto estiver configurado, os hooks que você tinha em `.git/hooks/` não rodam.

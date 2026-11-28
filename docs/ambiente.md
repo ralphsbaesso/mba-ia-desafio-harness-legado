@@ -248,6 +248,12 @@ docker compose -p <id> down -v
 Confira o nome antes: outras cópias do Balcão no ar usam o mesmo prefixo. Para não chegar aqui:
 `./scripts/down.sh --purge` antes de mover ou apagar a pasta.
 
+**`git commit` para em "Author identity unknown".** Sem `user.name` e `user.email` (num clone novo
+ou numa máquina sem configuração global), o Git recusa o commit antes de chamar o hook, e o bloqueio de
+tipos e lint nunca aparece. A subida avisa (na etapa "hook do Git" e no resumo final), sem falhar.
+Configure na cópia (ou com `--global`, para todas): `git config user.name "<nome>"` e
+`git config user.email "<email>"`.
+
 **Node gerenciado por asdf.** `.tool-versions` fixa o Node da cópia. Os scripts entram na raiz antes
 de chamar `node`, então o shim do asdf encontra a versão; se ela não estiver instalada, o asdf recusa
 ("No preset version installed for command node"): `asdf install nodejs` na raiz instala a do arquivo. Qualquer Node

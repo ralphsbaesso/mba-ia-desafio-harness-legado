@@ -92,6 +92,11 @@ mensagem própria.
   para todas as worktrees, e o caminho relativo resolve para o `.githooks/` da worktree em que o
   commit acontece (cada uma roda os próprios gates, nos próprios arquivos). Num clone novo, antes da
   primeira subida, não há hook.
+- **Identidade do Git:** sem `user.name` e `user.email`, `git commit` para em "Author identity
+  unknown" antes de chamar o hook, e o bloqueio de tipos e lint não aparece. A subida confere com
+  `git var GIT_AUTHOR_IDENT` e `git var GIT_COMMITTER_IDENT` (resolvem a identidade como o commit) e,
+  se faltar, avisa na etapa "hook do Git" e no resumo final, sem falhar; configure com
+  `git config user.name "<nome>"` e `git config user.email "<email>"`.
 - **Bit de execução:** sem ele o Git ignora o hook em silêncio (zip, `core.fileMode=false`,
   `chmod -x`); a subida repõe com `chmod +x` e avisa, e falha se não conseguir.
 - **`core.hooksPath` substitui `.git/hooks`:** enquanto estiver configurado, os hooks que você tinha

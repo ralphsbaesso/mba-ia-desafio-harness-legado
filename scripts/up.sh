@@ -172,6 +172,19 @@ if [ -d "$RAIZ/.githooks" ]; then
   if [ -n "$HOOKS_PROPRIOS" ]; then
     info "    aviso: hooks próprios em .git/hooks (${HOOKS_PROPRIOS# }) deixam de rodar enquanto core.hooksPath estiver ativo. Desfazer: git config --unset core.hooksPath"
   fi
+  # Sem identidade, `git commit` para em "Author identity unknown" ANTES de chamar o hook: o bloqueio
+  # do hook nunca aparece. `git var` resolve a identidade como o commit resolve (config local, global
+  # e do sistema, EMAIL, GIT_AUTHOR_*/GIT_COMMITTER_*) e falha nos mesmos casos. Não é erro: avisa
+  # aqui e no resumo final.
+  SEM_IDENTIDADE=""
+  if ! git_da_copia var GIT_AUTHOR_IDENT >/dev/null 2>&1 ||
+    ! git_da_copia var GIT_COMMITTER_IDENT >/dev/null 2>&1; then
+    SEM_IDENTIDADE=1
+    info "    aviso: o Git desta cópia não tem identidade (user.name e user.email); sem ela, git commit para"
+    info "    em \"Author identity unknown\" antes de rodar o hook. Configure (nesta cópia; com --global, em todas):"
+    info "      git config user.name \"<nome>\""
+    info "      git config user.email \"<email>\""
+  fi
 fi
 
 # ---------------------------------------------------------------------------------------------
@@ -318,5 +331,8 @@ info "  Anexos:   $ANEXOS"
 info "  Logs:     $LOGS"
 info "  Derrubar: ./scripts/down.sh (preserva banco e anexos; --purge apaga tudo)"
 info "  Contas:   admin@balcao.dev / Admin@123, agente@balcao.dev / Agente@123, cliente@balcao.dev / Cliente@123"
+if [ -n "${SEM_IDENTIDADE:-}" ]; then
+  info "  Aviso:    Git sem identidade: git commit para antes do hook. Configure: git config user.name \"<nome>\" e git config user.email \"<email>\""
+fi
 info "Cada cópia tem as suas portas: use os endereços acima, não 4000/5173 de cabeça."
 exit 0
