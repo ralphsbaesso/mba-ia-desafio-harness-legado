@@ -1,0 +1,26 @@
+// Código morto da API (gate G10, spec 08): arquivo, export (de valor ou de tipo, enum, membro) e
+// dependência sem uso, e dependência/binário usados sem estar no package.json. Lido por
+// scripts/gates/knip.mjs (`npm run knip -- --reporter json`).
+// Os pontos de entrada são os da spec. As configs de ferramenta (eslint.config.mjs,
+// .dependency-cruiser.cjs, vitest*.config.mts) são vistas pelos plugins do knip, e as ferramentas
+// de gate (tsc, eslint, depcruise, vitest, knip) pelos scripts npm: nenhuma fica em
+// ignoreDependencies. Nada de src/ fica em ignore.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": [
+    "src/main.ts",
+    "src/jobs/triage-worker.ts",
+    "prisma/seed.ts",
+    "src/**/*.test.ts",
+    "test/integration/**/*.test.ts"
+  ],
+  // As configs do vitest entram pelo plugin (e não em "entry"): o export default delas é consumido
+  // pelo vitest, e em "entry" o includeEntryExports o acusaria. "entry": [] tira as entradas
+  // padrão do plugin (ex.: **/__mocks__/**, que deixariam um arquivo sem uso passar e não checam
+  // export); os testes ficam só nas entradas acima, que também checam export.
+  "vitest": { "config": ["vitest.config.mts", "vitest.integration.config.mts"], "entry": [] },
+  // Export usado só dentro do próprio arquivo continua sendo export sem uso.
+  "ignoreExportsUsedInFile": false,
+  // Export de ponto de entrada (main, worker, seed, testes) também tem de ser usado.
+  "includeEntryExports": true
+}

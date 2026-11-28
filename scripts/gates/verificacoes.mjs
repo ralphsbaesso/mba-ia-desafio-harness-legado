@@ -13,7 +13,7 @@
 //   config    arquivo de configuração da ferramenta, a partir da raiz
 //   cobre     (opcional) pastas cujos arquivos com as `extensoes` a ferramenta tem de ver: arquivo
 //             que ela não analisou vira violação (guarda de cobertura). Extensão sem diferenciar
-//             maiúsculas: `p.TS` também é código e também tem de ser verificado
+//             maiúsculas: `p.TS` também é código e também tem de ser verificado; '*' = todo arquivo
 //   prazo     (opcional) segundos até a verificação ser encerrada e acusada; padrão 300
 //   opcoes    (opcional) opções do coletor (ex.: semEntradaOk no tsc)
 //   comando   argv, sem shell; '{saida}' vira o caminho do JSON
@@ -60,7 +60,7 @@ export const VERIFICACOES = [
     nome: 'eslint-api',
     rapido: true,
     projeto: 'api',
-    ids: ['G1', 'G2', 'G5', 'G6'],
+    ids: ['G1', 'G2', 'G5', 'G6', 'G10'],
     coletor: 'eslint',
     config: 'api/eslint.config.mjs',
     cobre: ['api/src'],
@@ -71,7 +71,7 @@ export const VERIFICACOES = [
     nome: 'eslint-web',
     rapido: true,
     projeto: 'web',
-    ids: ['G1', 'G2', 'G5'],
+    ids: ['G1', 'G2', 'G5', 'G10'],
     coletor: 'eslint',
     config: 'web/eslint.config.mjs',
     cobre: ['web/src'],
@@ -110,6 +110,53 @@ export const VERIFICACOES = [
     config: 'web/.dependency-cruiser.cjs',
     cobre: ['web/src'],
     extensoes: LINT,
+    comando: ['npm', 'run', '--silent', 'depcruise', '--', '--output-type', 'json', '--output-to', '{saida}'],
+  },
+  {
+    // Código morto (spec 08): arquivo, export e dependência sem uso; dependência e binário não
+    // declarados. O knip só escreve o JSON no stdout: o `sh` o grava no arquivo da saída (o
+    // caminho vai como argumento, não dentro do texto do comando) e o stderr fica no log.
+    nome: 'knip-api',
+    rapido: false,
+    projeto: 'api',
+    ids: ['G10'],
+    coletor: 'knip',
+    config: 'api/knip.jsonc',
+    prazo: 600,
+    comando: ['sh', '-c', 'npm run --silent knip -- --reporter json > "$1"', 'knip', '{saida}'],
+  },
+  {
+    nome: 'knip-web',
+    rapido: false,
+    projeto: 'web',
+    ids: ['G10'],
+    coletor: 'knip',
+    config: 'web/knip.jsonc',
+    prazo: 600,
+    comando: ['sh', '-c', 'npm run --silent knip -- --reporter json > "$1"', 'knip', '{saida}'],
+  },
+  {
+    // Arquivo sem uso que não é código (.css, .json, ...), que o knip não analisa (spec 08). Roda o
+    // dependency-cruiser de novo, à parte, para ler a lista de módulos alcançados por import.
+    nome: 'orfaos-api',
+    rapido: false,
+    projeto: 'api',
+    ids: ['G10'],
+    coletor: 'orfaos',
+    config: 'api/.dependency-cruiser.cjs',
+    cobre: ['api/src'],
+    extensoes: ['*'],
+    comando: ['npm', 'run', '--silent', 'depcruise', '--', '--output-type', 'json', '--output-to', '{saida}'],
+  },
+  {
+    nome: 'orfaos-web',
+    rapido: false,
+    projeto: 'web',
+    ids: ['G10'],
+    coletor: 'orfaos',
+    config: 'web/.dependency-cruiser.cjs',
+    cobre: ['web/src'],
+    extensoes: ['*'],
     comando: ['npm', 'run', '--silent', 'depcruise', '--', '--output-type', 'json', '--output-to', '{saida}'],
   },
 ]

@@ -1,5 +1,5 @@
 // Lint da API (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e as regras próprias de
-// G5 e G6 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
+// G5, G6 e G10 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
 // Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
 // Cobre a pasta inteira (src/, prisma/, test/ e as configs da raiz); nenhum arquivo de src/ é ignorado
 // (scripts/gates confere: arquivo de src/ fora do lint vira G2).
@@ -41,6 +41,13 @@ export default [
         { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false },
       ],
     },
+  },
+  {
+    // G10: as tags JSDoc public, beta e alias fazem o knip ignorar export sem uso; proibidas em todo
+    // arquivo.
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    plugins: { balcao },
+    rules: { 'balcao/g10-sem-tag-que-esconde-export': 'error' },
   },
   {
     // G5: o ambiente (`process`) só é lido em src/config/; o resto recebe a config pronta.

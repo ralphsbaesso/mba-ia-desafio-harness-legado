@@ -15,6 +15,13 @@
 // `Express.Multer.File`) vem dos tipos de express/multer sem nenhum import, e o dependency-cruiser
 // não o vê. Acusa toda referência ao identificador `Express` (tipo, herança, `typeof`, genérico);
 // nome de propriedade não conta. Ligada só em src/services/.
+//
+// g10-sem-tag-que-esconde-export (G10, spec 08): o knip deixa de acusar, sem opção para desligar,
+// o export ou membro anotado com `@public`, `@beta` ou `@alias` (knip/dist/util/tag.js,
+// isAlwaysIgnored). Ele lê a tag em qualquer comentário de bloco e em comentário de linha que
+// começa a linha, com o mesmo recorte de nome (`@` + letras, dígitos e `_`, diferenciando
+// maiúsculas). A regra acusa a tag em todo comentário (de linha em qualquer posição: acusar a mais
+// é o lado seguro). `@internal` só esconde no modo --production, que os gates não usam.
 
 const MODULOS_PROCESS = new Set(['process', 'node:process'])
 const GLOBAIS = new Set(['globalThis', 'global'])
@@ -124,7 +131,28 @@ const g6 = {
   },
 }
 
+const TAG_QUE_ESCONDE = /@(public|beta|alias)(?![A-Za-z0-9_])/
+
+const g10 = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'G10: sem as tags @public, @beta e @alias, que fazem o knip ignorar export sem uso' },
+    schema: [],
+    messages: { tag: 'G10: a tag `@{{tag}}` faz o knip ignorar o export sem uso. Tire a tag; export sem uso se apaga.' },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comentario of context.sourceCode.getAllComments()) {
+          const m = TAG_QUE_ESCONDE.exec(comentario.value)
+          if (m) context.report({ loc: comentario.loc, messageId: 'tag', data: { tag: m[1] } })
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'eslint-plugin-balcao' },
-  rules: { 'g5-ambiente-so-na-config': g5, 'g6-servico-sem-express-global': g6 },
+  rules: { 'g5-ambiente-so-na-config': g5, 'g6-servico-sem-express-global': g6, 'g10-sem-tag-que-esconde-export': g10 },
 }

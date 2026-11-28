@@ -30,7 +30,8 @@ function lerSeExistir(arquivo) {
 }
 
 // Arquivos das pastas cobertas, rastreados ou novos (respeitando o .gitignore): `fontes` com as
-// extensões pedidas (sem diferenciar maiúsculas) e `quebrados`, links simbólicos sem destino.
+// extensões pedidas (sem diferenciar maiúsculas; '*' = todo arquivo) e `quebrados`, links
+// simbólicos sem destino.
 // Sem `cobre`, não há guarda. Se o git falha, fontes = null (a guarda acusa).
 export function listarFontes(raiz, cobre, extensoes = []) {
   if (!cobre || cobre.length === 0) return { fontes: undefined, quebrados: [] }
@@ -43,7 +44,7 @@ export function listarFontes(raiz, cobre, extensoes = []) {
   } catch {
     return { fontes: null, quebrados: [] }
   }
-  const ext = new RegExp(`\\.(${extensoes.join('|')})$`, 'i')
+  const ext = extensoes.includes('*') ? /(?:)/ : new RegExp(`\\.(${extensoes.join('|')})$`, 'i')
   const fontes = []
   const quebrados = []
   for (const f of new Set(lista.split('\0'))) {

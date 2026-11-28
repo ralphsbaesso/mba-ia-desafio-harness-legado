@@ -1,0 +1,18 @@
+// Código morto do front (gate G10, spec 08): arquivo, export (de valor ou de tipo, enum, membro) e
+// dependência sem uso, e dependência/binário usados sem estar no package.json. Lido por
+// scripts/gates/knip.mjs (`npm run knip -- --reporter json`).
+// Pontos de entrada da spec: index.html (que carrega src/main.tsx) e vite.config.ts, vistos pelo
+// plugin do vite. As configs de ferramenta (eslint.config.mjs, .dependency-cruiser.cjs) são vistas
+// pelos plugins do knip, e as ferramentas de gate (tsc, eslint, depcruise, knip) pelos scripts npm:
+// nenhuma fica em ignoreDependencies. Nada de src/ fica em ignore.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": ["index.html", "src/main.tsx"],
+  // vite.config.ts entra pelo plugin (e não em "entry"): o export default dele é consumido pelo
+  // vite, e em "entry" o includeEntryExports o acusaria.
+  "vite": { "config": ["vite.config.ts"] },
+  // Export usado só dentro do próprio arquivo continua sendo export sem uso.
+  "ignoreExportsUsedInFile": false,
+  // Export de ponto de entrada (src/main.tsx) também tem de ser usado.
+  "includeEntryExports": true
+}

@@ -130,3 +130,43 @@ test('G5: `declare global { ... }` não é uso de global (tipar req.user, Window
   // mas `global` como referência continua acusado
   assert.ok((await regras('api', 'src/http/zz.ts', 'export const g = global')).includes(G5))
 })
+
+const G10 = 'balcao/g10-sem-tag-que-esconde-export'
+
+test('G10 no lint: @public, @beta e @alias em comentário acusados em api/ (src, prisma, test) e web/', async () => {
+  assert.equal(REGRAS[G10], 'G10')
+  const codigos = [
+    '/** @public */\nexport const a = 1',
+    '/**\n * Soma.\n * @beta\n */\nexport function f() {}',
+    '/* @alias */\nexport type T = string',
+    '// @public\nexport const a = 1',
+    'export const a = 1 // @beta',
+    'export enum E {\n  /** @public */\n  A = 1,\n}',
+    '/** @public. */\nexport const a = 1',
+  ]
+  const lugares = [
+    ['api', 'src/services/zz.ts'],
+    ['api', 'src/config/zz.ts'],
+    ['api', 'prisma/zz.ts'],
+    ['api', 'test/integration/zz.test.ts'],
+    ['web', 'src/pages/Zz.tsx'],
+    ['web', 'src/api/zz.ts'],
+    ['web', 'src/zz.d.ts'],
+  ]
+  for (const [projeto, arquivo] of lugares) {
+    for (const codigo of codigos) {
+      assert.ok((await regras(projeto, arquivo, codigo)).includes(G10), `${projeto}/${arquivo}: não acusou: ${codigo}`)
+    }
+  }
+})
+
+test('G10 no lint: outras tags, nomes parecidos e texto fora de comentário não são acusados', async () => {
+  for (const codigo of [
+    '/** @internal */\nexport const a = 1',
+    '/** @publicidade @Public @betas @alias_x */\nexport const a = 1',
+    "export const email = 'x@public.com'",
+    '/** @param a valor */\nexport const f = (a: number) => a',
+  ]) {
+    assert.ok(!(await regras('api', 'src/services/zz.ts', codigo)).includes(G10), `acusou: ${codigo}`)
+  }
+})

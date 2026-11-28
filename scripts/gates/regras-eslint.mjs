@@ -9,4 +9,6 @@ export const REGRAS = {
   // Regras próprias (scripts/gates/plugin-eslint.mjs), com identificador distinto das de G2.
   'balcao/g5-ambiente-so-na-config': 'G5',
   'balcao/g6-servico-sem-express-global': 'G6',
+  // Tag JSDoc que faz o knip ignorar export sem uso: é G10 no arquivo.
+  'balcao/g10-sem-tag-que-esconde-export': 'G10',
 }

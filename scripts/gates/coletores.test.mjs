@@ -12,6 +12,8 @@ import { coletar as tsc } from './tsc.mjs'
 import { coletar as eslint } from './eslint.mjs'
 import { coletar as vitest } from './vitest.mjs'
 import { coletar as depcruise } from './depcruise.mjs'
+import { coletar as knip } from './knip.mjs'
+import { coletar as coletorOrfaos } from './orfaos.mjs'
 import { REGRAS } from './regras-eslint.mjs'
 import { REGRAS as REGRAS_DC } from './regras-depcruise.mjs'
 import { coletarUma, consolidar, listarFontes, resumo, rodar } from './executar.mjs'
@@ -354,6 +356,202 @@ test('depcruise: os padrões reais das configs casam o que devem e só isso (ân
   for (const projeto of ['api', 'web']) confere(regraDc(projeto, 'g9-sem-ciclo').from.path, ['src/a.ts'], ['test/src/a.ts', 'srcx/a.ts'], `G9 ${projeto}`)
 })
 
+// --- knip (G10)
+
+const morto = (projeto, extra) => {
+  const v = VERIFICACOES.find((x) => x.coletor === 'knip' && x.projeto === projeto)
+  return entrada({ projeto, ids: v.ids, config: v.config, ...extra })
+}
+
+test('knip: arquivo, export, tipo, enum, default, não declarado e import quebrado viram G10 no arquivo; dependência e binário, no package.json com o nome', () => {
+  // Saída real do knip 6.45.1 num projeto mínimo (dependências declaradas e não instaladas).
+  const r = knip(morto('api', { codigo: 1, saida: fixture('knip-api.json') }))
+  assert.deepEqual(linhas(r), [
+    'G10 api/package.json @escopo/pacote',
+    'G10 api/package.json cowsay',
+    'G10 api/package.json is-even',
+    'G10 api/package.json left-pad',
+    'G10 api/src/main.ts',
+    'G10 api/src/utils/solto.ts',
+    'G10 api/src/utils/texto.ts',
+  ])
+  const detalhes = r.map((x) => `${x.arquivo} | ${x.detalhe}`).join('\n')
+  for (const esperado of [
+    /solto\.ts \| arquivo sem uso/,
+    /texto\.ts \| 5:17 export sem uso: sobra$/m,
+    /texto\.ts \| 18:14 export sem uso: valor$/m, // usado só no próprio arquivo (reexportado com outro nome)
+    /texto\.ts \| 21:25 export sem uso: default$/m,
+    /texto\.ts \| 7:13 tipo exportado sem uso: Sobra$/m,
+    /texto\.ts \| 9:18 tipo exportado sem uso: Resto$/m,
+    /texto\.ts \| 15:3 membro de enum sem uso: Cor\.Verde$/m,
+    /main\.ts \| 3:20 pacote usado e não declarado no package\.json: semver$/m,
+    /main\.ts \| 4:22 import que não resolve: \.\/nao-existe$/m,
+    /left-pad \| dependência sem uso \(dependencies\): left-pad$/m,
+    /is-even \| dependência sem uso \(devDependencies\): is-even$/m,
+    /cowsay \| binário usado de pacote não declarado/,
+  ]) {
+    assert.match(detalhes, esperado)
+  }
+})
+
+test('knip: no front, os caminhos saem a partir da raiz e o package.json é o do projeto', () => {
+  const saida = JSON.stringify({
+    issues: [
+      { file: 'package.json', dependencies: [{ name: 'is-odd', line: 20, col: 6 }], files: [] },
+      { file: 'src/api/client.ts', types: [{ name: 'Sobra', line: 37, col: 13 }] },
+      { file: 'src/components/Banner.tsx', files: [{ name: 'src/components/Banner.tsx' }] },
+    ],
+  })
+  assert.deepEqual(linhas(knip(morto('web', { codigo: 1, saida }))), [
+    'G10 web/package.json is-odd',
+    'G10 web/src/api/client.ts',
+    'G10 web/src/components/Banner.tsx',
+  ])
+})
+
+test('knip: duplicado (lista de listas) e categoria fora do mapa não somem', () => {
+  const saida = JSON.stringify({
+    issues: [{ file: 'src/a.ts', duplicates: [[{ name: 'dobro', line: 2, col: 10 }, { name: 'default', line: 3, col: 1 }]], novidade: [{ name: 'x' }] }],
+  })
+  const r = knip(morto('api', { codigo: 1, saida }))
+  assert.deepEqual(linhas(r), ['G10 api/src/a.ts'])
+  assert.match(r[0].detalhe, /^2:10 export duplicado .*: dobro, default$/)
+  assert.match(r[1].detalhe, /novidade \[categoria fora do mapa/)
+})
+
+test('knip: sem o binário, com JSON truncado ou vazio, ou com config inválida (código 2), vira G10 na config', () => {
+  for (const caso of [
+    { codigo: 127, saida: '', log: 'sh: 1: knip: not found\n' },
+    { codigo: 127, saida: null, log: 'sh: 1: knip: not found\n' },
+    { codigo: 1, saida: fixture('knip-api.json').slice(0, 300) },
+    { codigo: 2, saida: '', log: 'ERROR: Invalid input (unrecognized_keys: opcaoInventada)\n' },
+    { codigo: 0, saida: '{"files":[]}' },
+  ]) {
+    const r = knip(morto('api', caso))
+    assert.deepEqual(linhas(r), ['G10 api/knip.jsonc'], JSON.stringify(caso).slice(0, 80))
+  }
+  const r = knip(morto('web', { codigo: 127, saida: '', log: 'sh: 1: knip: not found\n' }))
+  assert.match(r[0].detalhe, /knip não executou: saída JSON inválida .*código 127.*knip: not found/)
+})
+
+test('knip: código 1 sem problema reconhecido e código 2 com problemas acusam a quebra; tudo limpo não gera registro', () => {
+  assert.deepEqual(linhas(knip(morto('api', { codigo: 1, saida: '{"issues":[]}' }))), ['G10 api/knip.jsonc'])
+  const comProblema = JSON.stringify({ issues: [{ file: 'src/a.ts', files: [{ name: 'src/a.ts' }] }] })
+  assert.deepEqual(linhas(knip(morto('api', { codigo: 2, saida: comProblema }))), ['G10 api/knip.jsonc', 'G10 api/src/a.ts'])
+  assert.deepEqual(knip(morto('api', { codigo: 0, saida: '{"issues":[]}' })), [])
+})
+
+// knip.jsonc: comentários de linha inteira (o formato usado nas configs).
+const configKnip = (projeto) =>
+  JSON.parse(
+    fs
+      .readFileSync(path.join(RAIZ, projeto, 'knip.jsonc'), 'utf8')
+      .split('\n')
+      .filter((l) => !/^\s*\/\//.test(l))
+      .join('\n'),
+  )
+
+test('knip: configs com as entradas da spec, sem ignore de src/, sem esconder export e sem exceção de dependência', () => {
+  const entradas = {
+    api: ['src/main.ts', 'src/jobs/triage-worker.ts', 'prisma/seed.ts', 'src/**/*.test.ts', 'test/integration/**/*.test.ts'],
+    web: ['index.html', 'src/main.tsx'],
+  }
+  const plugins = { api: ['vitest', ['vitest.config.mts', 'vitest.integration.config.mts']], web: ['vite', ['vite.config.ts']] }
+  for (const projeto of ['api', 'web']) {
+    const c = configKnip(projeto)
+    const v = VERIFICACOES.find((x) => x.coletor === 'knip' && x.projeto === projeto)
+    assert.ok(v && !v.rapido, `${projeto}: verificação do knip fora do --rapido`)
+    assert.equal(v.config, `${projeto}/knip.jsonc`)
+    assert.deepEqual(c.entry, entradas[projeto], projeto)
+    const [plugin, configs] = plugins[projeto]
+    assert.deepEqual(c[plugin].config, configs, `${projeto}: configs de ${plugin}`)
+    if (projeto === 'api') assert.deepEqual(c.vitest.entry, [], 'api: sem as entradas padrão do plugin do vitest (__mocks__)')
+    assert.equal(c.ignoreExportsUsedInFile, false, projeto)
+    assert.equal(c.includeEntryExports, true, projeto)
+    // Lista branca: qualquer chave nova (include, tags, maxIssues, ignore*, rules...) quebra aqui.
+    assert.deepEqual(Object.keys(c).sort(), ['$schema', 'entry', 'ignoreExportsUsedInFile', 'includeEntryExports', plugin].sort(), `${projeto}: chaves do knip.jsonc`)
+    assert.deepEqual(Object.keys(c[plugin]).sort(), (projeto === 'api' ? ['config', 'entry'] : ['config']), `${projeto}: chaves de ${plugin}`)
+    // O knip mescla a chave "knip" do package.json com o arquivo; e só o knip.jsonc é configuração.
+    const pkg = JSON.parse(fs.readFileSync(path.join(RAIZ, projeto, 'package.json'), 'utf8'))
+    assert.ok(!Object.hasOwn(pkg, 'knip'), `${projeto}: package.json não pode ter a chave knip`)
+    assert.equal(pkg.scripts.knip, 'knip --config knip.jsonc', `${projeto}: script npm knip`)
+    assert.ok(pkg.devDependencies.knip, `${projeto}: knip em devDependencies`)
+    const outras = fs.readdirSync(path.join(RAIZ, projeto)).filter((f) => /^\.?knip(\.config)?\.[a-z]+$/i.test(f) && f !== 'knip.jsonc')
+    assert.deepEqual(outras, [], `${projeto}: outra configuração do knip`)
+  }
+})
+
+test('knip: a API não tem benchmark (o padrão do vitest faria todo *.bench.ts virar ponto de entrada)', async () => {
+  for (const arquivo of ['vitest.config.mts', 'vitest.integration.config.mts']) {
+    const texto = fs.readFileSync(path.join(RAIZ, 'api', arquivo), 'utf8')
+    assert.match(texto, /benchmark: \{ include: \[\] \}/, arquivo)
+  }
+})
+
+function projetoComPkg(t, pkg) {
+  const dir = pastaTemporaria(t)
+  fs.mkdirSync(path.join(dir, 'api'))
+  fs.writeFileSync(path.join(dir, 'api', 'package.json'), JSON.stringify(pkg))
+  return dir
+}
+
+test('knip: peerDependencies, optionalDependencies e bundledDependencies acusados pelo coletor, mesmo sem o knip rodar', (t) => {
+  const raiz = projetoComPkg(t, {
+    dependencies: { express: '1' },
+    peerDependencies: { 'zz-peer': '1.0.0', '@escopo/par': '1' },
+    optionalDependencies: { 'zz-opcional': '1.0.0' },
+    bundledDependencies: ['zz-embutido'],
+    bundleDependencies: true,
+  })
+  const limpo = knip(morto('api', { raiz, codigo: 0, saida: '{"issues":[]}' }))
+  assert.deepEqual(linhas(limpo), [
+    'G10 api/package.json (bundleDependencies: true)',
+    'G10 api/package.json @escopo/par',
+    'G10 api/package.json zz-embutido',
+    'G10 api/package.json zz-opcional',
+    'G10 api/package.json zz-peer',
+  ])
+  assert.match(limpo.find((x) => /zz-peer/.test(x.arquivo)).detalhe, /^dependência declarada em peerDependencies: aplicações declaram em dependencies ou devDependencies$/)
+  const semKnip = knip(morto('api', { raiz, codigo: 127, saida: '', log: 'sh: 1: knip: not found' }))
+  assert.ok(linhas(semKnip).includes('G10 api/package.json zz-peer'))
+  assert.ok(linhas(semKnip).includes('G10 api/knip.jsonc'))
+  // código 1 só com os campos proibidos (o knip não achou nada) é quebra do knip
+  assert.ok(linhas(knip(morto('api', { raiz, codigo: 1, saida: '{"issues":[]}' }))).includes('G10 api/knip.jsonc'))
+  const normal = projetoComPkg(t, { dependencies: { express: '1' }, devDependencies: { vitest: '1' }, bundleDependencies: false })
+  assert.deepEqual(knip(morto('api', { raiz: normal, codigo: 0, saida: '{"issues":[]}' })), [])
+})
+
+// --- arquivo sem uso que não é código (G10)
+
+const orfaos = (projeto, extra) => {
+  const v = VERIFICACOES.find((x) => x.coletor === 'orfaos' && x.projeto === projeto)
+  return entrada({ projeto, ids: v.ids, config: v.config, ...extra })
+}
+
+test('órfãos: .css, .json e arquivo sem extensão não importados viram G10; importados e código (do knip), não', () => {
+  // Trecho real da saída do dependency-cruiser do front (modules).
+  const saida = JSON.stringify({ modules: [{ source: 'src/main.tsx' }, { source: 'src/styles.css' }, { source: 'src/dados/lista.json' }, { source: 'node_modules/react/index.js' }] })
+  const fontes = ['web/src/LEIAME', 'web/src/dados/lista.json', 'web/src/main.tsx', 'web/src/solto.ts', 'web/src/styles.css', 'web/src/utils/zz.css', 'web/src/zz-f.json', 'web/src/ZZ.TS']
+  const r = coletorOrfaos(orfaos('web', { saida, fontes }))
+  assert.deepEqual(linhas(r), ['G10 web/src/LEIAME', 'G10 web/src/ZZ.TS', 'G10 web/src/utils/zz.css', 'G10 web/src/zz-f.json'])
+  assert.match(r[0].detalhe, /não é código e nenhum arquivo do projeto o importa/)
+})
+
+test('órfãos: sem JSON, JSON fora do formato ou sem a lista de arquivos vira G10 na config do dependency-cruiser', () => {
+  for (const caso of [{ saida: null, codigo: 127 }, { saida: '{"mod' }, { saida: '{}' }, { saida: '{"modules":[]}', fontes: null }]) {
+    assert.deepEqual(linhas(coletorOrfaos(orfaos('api', caso))), ['G10 api/.dependency-cruiser.cjs'], JSON.stringify(caso))
+  }
+})
+
+test('órfãos: verificações cobrem api/src e web/src com todas as extensões, fora do --rapido', () => {
+  for (const projeto of ['api', 'web']) {
+    const v = VERIFICACOES.find((x) => x.coletor === 'orfaos' && x.projeto === projeto)
+    assert.ok(v && !v.rapido, projeto)
+    assert.deepEqual(v.cobre, [`${projeto}/src`])
+    assert.deepEqual(v.extensoes, ['*'])
+  }
+})
+
 // --- executor e lista de verificações
 
 test('executor: bloco final sem repetição, em ordem de bytes, e resumo por ID', () => {
@@ -402,6 +600,7 @@ test('guarda: lista por extensão sem diferenciar maiúsculas, respeita .gitigno
   assert.deepEqual(tipos.quebrados, ['src/ligacao.ts'])
   assert.deepEqual(listarFontes(dir, ['src'], ['ts', 'jsx']).fontes, ['src/B.TS', 'src/a.ts', 'src/c.jsx'])
   assert.deepEqual(listarFontes(dir, undefined, []), { fontes: undefined, quebrados: [] })
+  assert.deepEqual(listarFontes(dir, ['src'], ['*']).fontes, ['src/.oculto/e.d.mts', 'src/B.TS', 'src/a.ts', 'src/c.jsx', 'src/d.md'])
 })
 
 test('executor: comando que passa do prazo é encerrado com o grupo e vira violação por ID', async (t) => {
