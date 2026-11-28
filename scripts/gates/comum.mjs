@@ -1,6 +1,6 @@
 // Peças comuns aos coletores dos gates (spec 06). Um coletor é um módulo que exporta
 // `coletar(entrada)` e devolve registros { id, arquivo, detalhe }:
-//   entrada = { raiz, projeto, ids, config, codigo, saida, log, fontes, quebrados, opcoes }
+//   entrada = { raiz, projeto, ids, config, codigo, saida, log, fontes, quebrados, opcoes, avisar }
 //     raiz     caminho absoluto da raiz do repositório
 //     projeto  pasta onde a ferramenta rodou, a partir da raiz ("api", "web" ou ".")
 //     ids      IDs que a verificação guarda (lista); viram violação se a ferramenta não executou
@@ -13,6 +13,7 @@
 //              [] sem guarda; null se a listagem falhou
 //     quebrados links simbólicos quebrados nas pastas `cobre` (qualquer extensão)
 //     opcoes   opções da verificação (verificacoes.mjs)
+//     avisar   avisar(texto): aviso que aparece na saída dos gates e não reprova (ex.: R7 em clone raso)
 // `arquivo` sai sempre relativo à raiz, com "/".
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

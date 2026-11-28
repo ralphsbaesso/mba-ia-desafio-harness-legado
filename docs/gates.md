@@ -4,8 +4,8 @@
 violação. Achou `G6 api/src/services/x.ts` na saída? Clique no ID na tabela abaixo: cada seção diz o
 que a regra exige, por quê, com que ferramenta, o que pega, o que fica de fora por decisão e como
 reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arquitetura.md),
-[08](specs/08-gates-codigo-morto.md), [09](specs/09-regras-proprias.md) e
-[18](specs/18-regra-r6-erro-em-rota.md).
+[08](specs/08-gates-codigo-morto.md), [09](specs/09-regras-proprias.md),
+[18](specs/18-regra-r6-erro-em-rota.md) e [19](specs/19-regra-r7-registro-de-incidentes.md).
 
 | ID | Invariante | Ferramenta | Configuração |
 |---|---|---|---|
@@ -25,6 +25,7 @@ reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arq
 | [R4](#r4) | Todo `AGENTS.md` curto e verdadeiro | verificador Node | `scripts/gates/agents-md.mjs` |
 | [R5](#r5) | Fronteiras da composição: integração, cliente Prisma e express | dependency-cruiser | `api/.dependency-cruiser.cjs` |
 | [R6](#r6) | Rota não monta resposta de erro: erro sai por `DomainError` | ESLint (regra própria) | `scripts/gates/plugin-eslint.mjs` |
+| [R7](#r7) | Registro de incidentes conferido com o histórico do Git | verificador Node | `scripts/gates/incidentes.mjs` |
 
 O mapa regra da ferramenta → ID é explícito: `scripts/gates/regras-eslint.mjs` (ESLint) e
 `scripts/gates/regras-depcruise.mjs` (dependency-cruiser, nome da regra começando pelo ID). Uma regra
@@ -59,20 +60,24 @@ Código de saída: 0 sem violação; 1 com violação; 2 opção desconhecida; 3
    `G10 api/package.json left-pad`. Violação sem arquivo (ferramenta que não executou, config
    quebrada, prazo esgotado, coletor que não respondeu) sai no arquivo de configuração da ferramenta
    (`G1 api/tsconfig.json`).
-4. O resumo (`3 violação(ões): G1: 1, G10: 2`) ou `gates ok`.
+4. Os avisos, se houver, no bloco `==> avisos (não reprovam)`: uma linha `aviso: <ID> <arquivo> <texto>`
+   por aviso, também gravadas em `avisos.txt` na pasta da execução. Hoje só a [R7](#r7) avisa, em
+   clone raso. Aviso não muda o código de saída.
+5. O resumo (`3 violação(ões): G1: 1, G10: 2`) ou `gates ok`.
 
 Um arquivo novo costuma aparecer em mais de uma regra: quase toda violação plantada num arquivo novo
 também é um arquivo sem uso (`G10`). Corrija a regra principal e veja se o resto some.
 
 **Saída bruta.** Cada execução grava em `.balcao/gates/<data-hora>-<pid>/` o log (`<verificação>.log`)
-e o JSON (`<verificação>.json`) de cada ferramenta, mais `violacoes.txt` (o bloco final). O link
+e o JSON (`<verificação>.json`) de cada ferramenta, mais `violacoes.txt` (o bloco final) e `avisos.txt`
+(as linhas `aviso:`; vazio quando não há aviso). O link
 `.balcao/gates/ultima` aponta para a última execução (sem link, `.balcao/gates/ultima.txt` traz o
 caminho). Pastas com mais de 1 h são apagadas na execução seguinte; duas execuções simultâneas na
 mesma cópia não se atropelam. `.balcao/` é ignorada pelo Git.
 
 **Modo rápido.** `--rapido` roda as verificações marcadas com `rapido: true`: os `tsc` e os
 ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1, R2 e R6, esses IDs aparecem no rápido;
-G3, G4, G7, G8, G9, o resto de G10, R3, R4 e R5 só no completo. O rápido é definido por verificação,
+G3, G4, G7, G8, G9, o resto de G10, R3, R4, R5 e R7 só no completo. O rápido é definido por verificação,
 não por ID.
 
 ## Hook de pre-commit
@@ -365,10 +370,16 @@ e dependency-cruiser).
 
 ## Exemplos
 
-As regras próprias (R1 a R6) protegem o que foi descoberto no Balcão e que as dez invariantes não
+As regras próprias (R1 a R7) protegem o que foi descoberto no Balcão e que as dez invariantes não
 cobrem. Cada uma tem um exemplo de violação versionado em `gates/violacoes/`, no formato do
 `kit-gates/` (pasta com `manifesto` e `arquivos/<caminho>.modelo`; o `.modelo` impede que qualquer
-ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versionado.
+ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versionado, com uma
+exceção: a R7 é sobre um documento que já existe, e o exemplo dela é um `arquivos/<caminho>.acrescimo`,
+acrescentado ao fim de `docs/incidentes.md`. O `aplicar` recusa se o arquivo já termina com o
+acréscimo; o `desfazer` corta o acréscimo só se o arquivo ainda termina exatamente com ele (devolvendo
+os bytes de antes) e, se ele foi editado depois, avisa e não mexe. Atenção: enquanto aplicado, o
+exemplo da R7 deixa um arquivo versionado modificado, e o hook (só `--rapido`, sem R7) não barra o
+commit; rode `./scripts/violacao.sh R7 desfazer` antes de commitar.
 
 ```bash
 ./scripts/violacao.sh --help            # uso e lista dos exemplos
@@ -377,9 +388,9 @@ ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versi
 ./scripts/violacao.sh R1 desfazer       # remove o que o exemplo criou; git status volta ao que era
 ```
 
-- Junto da linha da regra aplicada podem sair outras do mesmo arquivo: `G10` (todo exemplo é um
-  arquivo novo sem uso) e, no exemplo da R3, `G1` (a diretiva `@ts-ignore`). A linha que importa é a
-  da regra aplicada.
+- Junto da linha da regra aplicada podem sair outras do mesmo arquivo: `G10` (todo exemplo de código é
+  um arquivo novo sem uso) e, no exemplo da R3, `G1` (a diretiva `@ts-ignore`). A linha que importa é
+  a da regra aplicada.
 - Aplique um exemplo por vez e não rode dois `violacao.sh` ao mesmo tempo na mesma cópia: o script não
   tem trava.
 - O `desfazer` só apaga arquivo idêntico ao modelo e só as pastas que o `aplicar` criou (anotadas em
@@ -587,6 +598,53 @@ ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versi
   `R6 api/src/http/routes/manutencao.ts` (e `G10`, por ser arquivo novo); depois
   `./scripts/violacao.sh R6 desfazer`.
 
+## R7
+
+**Registro de incidentes conferido.**
+
+- **Invariante:** em `docs/incidentes.md`, toda entrada `### I-NN` tem uma só linha
+  ``- **Commit:** `<hash>` · `<arquivo-chave>` ``; toda entrada tem linha na tabela-resumo com o mesmo
+  hash e o mesmo arquivo, e toda linha da tabela tem entrada; o hash tem de 7 a 40 caracteres
+  hexadecimais, resolve para um único commit, que é ancestral de `HEAD` e altera o arquivo-chave pelo
+  nome citado.
+- **Motivação:** o registro só vale se cada hash citado existir e contiver a mudança que barra a
+  repetição; a conferência era manual (`git show --stat <hash>` na revisão), e um hash digitado errado,
+  um commit fora da `main` ou um histórico reescrito passariam sem ninguém ver.
+- **Ferramenta:** verificador Node `scripts/gates/incidentes.mjs` (verificador e coletor, no molde da
+  [R4](#r4)). Lê o arquivo do disco; os blocos de código cercado (onde fica o "Modelo de entrada") não
+  são lidos, e uma cerca aberta até o fim do arquivo é achado ("cerca de código sem fechar"). A tabela
+  é a que tem as colunas `ID`, `Commit` e `Arquivo-chave`. Uma entrada vai até o próximo título de
+  nível 1 a 3; um subtítulo `####` dentro dela não a encerra.
+- **Ordem da conferência:** (1) formato de cada entrada (linha de commit presente, única e no formato);
+  (2) tabela × entradas (linha para cada entrada com o mesmo hash e arquivo, entrada para cada linha,
+  ID repetido); (3) formato do hash; (4) histórico, por hash: `git rev-parse --verify --quiet
+  <hash>^{commit}` (prefixo ambíguo também falha), `git merge-base --is-ancestor <commit> HEAD` e
+  `git diff-tree --no-renames -r -m --root --name-only <commit>` contendo o arquivo-chave. Todo Git roda
+  com `-C <raiz>` e sem as variáveis `GIT_*` herdadas (`ambienteSemGit`, como a R4 e a guarda de
+  cobertura): dentro de um hook ou de uma worktree, a cópia é sempre a pasta.
+- **Pega:** cada problema sai como `R7 docs/incidentes.md`, com o ID da entrada e o motivo no detalhe
+  (`I-02: entrada sem linha na tabela-resumo`, ``I-05: commit `abc1234` não altera `scripts/up.sh` ``).
+  Sem o arquivo, o achado é o próprio arquivo ausente; fora de um repositório Git, o verificador não
+  executa e sai `R7 scripts/gates/incidentes.mjs`.
+- **Clone raso:** com `git rev-parse --is-shallow-repository` = `true`, o histórico não está todo na
+  cópia: o passo (4) é pulado e sai o aviso "clone raso: registro de incidentes não conferido;
+  `git fetch --unshallow` para conferir" (bloco `==> avisos`), sem violação. Os passos (1) a (3)
+  continuam valendo. A escolha de avisar em vez de reprovar está em
+  [pontos-em-aberto.md](pontos-em-aberto.md) para o dono.
+- **Limite declarado:** a regra confere que o commit toca o arquivo citado, não que a mudança seja a
+  descrita na entrada. Também fica de fora o texto das outras linhas da entrada (**O que aconteceu**,
+  **Mudança no harness**) e a seção "Erros observados sem mudança no harness", que não tem `### I-NN`.
+  Renomeação não é seguida: vale o nome citado. Também não percebe:
+  - entrada removida junto com a sua linha da tabela (o registro continua coerente, só menor);
+  - commit errado que também toque o arquivo-chave: qualquer commit que o altere satisfaz;
+  - entrada dentro de comentário HTML (`<!-- -->`): conta como entrada, como se estivesse visível;
+  - em clone raso, o histórico: o CI deve clonar completo (`fetch-depth: 0`) ou rodar
+    `git fetch --unshallow` antes dos gates.
+- **Reproduzir:** `./scripts/violacao.sh R7 aplicar` acrescenta ao fim de `docs/incidentes.md` a entrada
+  `I-99`, sem linha na tabela e citando `0282d08` com o `README.md`, que esse commit não altera →
+  `R7 docs/incidentes.md` (dois motivos no detalhe; em clone raso, só o da tabela); depois
+  `./scripts/violacao.sh R7 desfazer`.
+
 ## Como acrescentar uma regra
 
 1. Escolha a ferramenta. Se é sobre imports, uma regra no `.dependency-cruiser.cjs` do projeto, com
@@ -595,7 +653,8 @@ ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versi
    verificador Node em `scripts/gates/<nome>.mjs` que exporta `coletar(entrada)` (contrato em
    `scripts/gates/comum.mjs`) e grava o JSON pela linha de comando, como `supressao.mjs`. Coletor não
    importa `scripts/gates/executar.mjs` (é o módulo principal, com `await` no topo: o import nunca
-   resolve, e o coletor sai como "não respondeu").
+   resolve, e o coletor sai como "não respondeu"). O coletor pode chamar `entrada.avisar(texto)` só para
+   degradação do ambiente (como a R7 em clone raso), nunca para achado de código: achado é violação.
 2. Ponha a regra no mapa (`scripts/gates/regras-eslint.mjs` ou `scripts/gates/regras-depcruise.mjs`)
    e o ID nos `ids` da verificação em `scripts/gates/verificacoes.mjs` (ferramenta nova: uma entrada
    nova ali, com `rapido: true` só se for tipo ou lint). Os testes cruzam config × mapa × `ids` e
@@ -615,8 +674,9 @@ node --test scripts/lib/*.test.mjs scripts/gates/*.test.mjs
 `scripts/gates/coletores.test.mjs` cobre coletores e executor com saídas reais gravadas em
 `scripts/gates/fixtures/`; `scripts/gates/plugin-eslint.test.mjs`, as regras de lint próprias (G5, G6,
 G10, R1, R2, R6) pela config real de cada projeto; `scripts/gates/regras-proprias.test.mjs`, os
-verificadores R3 e R4 num repositório Git temporário, os pares de import da R5, os exemplos de
-violação e o `scripts/violacao.sh`. No Node 22, `node --test <pasta>` não aceita pasta: passe os
+verificadores R3, R4 e R7 em repositórios Git temporários (a R7 também em clone raso, em worktree e
+com `GIT_DIR` herdado de outro repositório), os pares de import da R5, os exemplos de violação e o
+`scripts/violacao.sh`. No Node 22, `node --test <pasta>` não aceita pasta: passe os
 arquivos.
 
 ## Kit de teste dos gates

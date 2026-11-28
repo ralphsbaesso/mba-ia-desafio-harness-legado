@@ -11,9 +11,12 @@ funcionou, não mudou.
 **Regra para o futuro:** todo erro novo de agente vira uma entrada aqui, com a mudança no harness e o
 hash do commit dela. A entrada é escrita num commit posterior ao da mudança, porque um commit não pode
 citar o próprio hash. O histórico citado não é reescrito (sem rebase, squash nem amend). Erro sem
-mudança no harness não entra como incidente fechado: vai para a última seção. Nada confere
-automaticamente que o hash contém o arquivo citado; a conferência é manual (ver
-[pontos-em-aberto.md](pontos-em-aberto.md), Gates, item 4).
+mudança no harness não entra como incidente fechado: vai para a última seção. A regra
+[R7](gates.md#r7) confere este arquivo a cada `./scripts/gates.sh`: toda entrada `### I-NN` tem a linha
+**Commit** e uma linha na tabela com o mesmo hash e o mesmo arquivo (e toda linha da tabela tem
+entrada), e o hash existe, é ancestral de `HEAD` e altera o arquivo-chave. Ela não confere que a
+mudança seja a descrita; num clone raso, avisa e confere só o formato. O modelo abaixo, em bloco de
+código, não é lido.
 
 Tipo: **barreira nova** (gate, guarda, teste ou correção de script criada por causa do erro), **gate
 preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, sem nada que barre).
@@ -306,7 +309,7 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   aborta com "no matches found", e a saída vazia pareceu "limpo"; `for g in $PGS` não divide palavras;
   `PIPESTATUS` não existe. Os scripts do harness são bash e não sofrem disso, mas nem o `AGENTS.md` nem
   `docs/ambiente.md` avisam o agente. Faltaria: um aviso no `AGENTS.md` (ver
-  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, item 7). A tarefa 18 tropeçou de novo: uma
+  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, "O shell da ferramenta do agente pode ser zsh"). A tarefa 18 tropeçou de novo: uma
   string de variáveis `$E` usada como prefixo de comando não foi dividida (127, nada rodou, e a cópia de
   teste ficou no ar até a rodada seguinte), e um `grep --include=*.ts` sem aspas abortou.
 - **`node` sem versão fora da cópia na validação** (tarefa 18): os ouvintes `node -e` que ocupariam as

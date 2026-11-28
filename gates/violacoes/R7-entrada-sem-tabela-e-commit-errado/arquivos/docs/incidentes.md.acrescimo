@@ -1,0 +1,7 @@
+
+### I-99 · Exemplo de violação da R7
+
+- **O que aconteceu:** entrada plantada por `./scripts/violacao.sh R7 aplicar`: não tem linha na
+  tabela-resumo e cita um commit que não altera o arquivo-chave (`0282d08` não toca o `README.md`).
+- **Mudança no harness:** nenhuma; é só o exemplo. Retire com `./scripts/violacao.sh R7 desfazer`.
+- **Commit:** `0282d08` · `README.md`

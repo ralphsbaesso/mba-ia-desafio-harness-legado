@@ -652,6 +652,15 @@ test('executor: coletor que quebra ou devolve fora do contrato vira violação p
   }
 })
 
+test('executor: aviso do coletor (entrada.avisar) vai para a lista de avisos e não vira violação', async () => {
+  const v = { nome: 'x', projeto: '.', ids: ['R7'], coletor: 'falso', config: 'scripts/gates/incidentes.mjs', comando: [] }
+  const ex = { codigo: 0, log: '/nao/existe.log', json: '/nao/existe.json', prazoEsgotado: false }
+  const avisos = []
+  const coletor = async () => ({ coletar: (entrada) => (entrada.avisar('R7 docs/incidentes.md  clone\n raso'), []) })
+  assert.deepEqual(await coletarUma(v, RAIZ, ex, coletor, 1000, avisos), [])
+  assert.deepEqual(avisos, ['R7 docs/incidentes.md clone raso'])
+})
+
 test('executor: coletor que nunca responde vira violação por ID e não impede as outras verificações', async () => {
   const pendurado = { nome: 'p', projeto: '.', ids: ['R3', 'R4'], coletor: 'pendurado', config: 'scripts/gates/supressao.mjs', comando: [] }
   const normal = { nome: 'n', projeto: '.', ids: ['G3'], coletor: 'normal', config: 'api/vitest.config.mts', comando: [] }

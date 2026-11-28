@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { listarFontes } from './comum.mjs'
+import { limpar, listarFontes } from './comum.mjs'
 import { VERIFICACOES } from './verificacoes.mjs'
 
 const PRAZO_PADRAO = 300 // segundos
@@ -127,7 +127,9 @@ function comPrazo(promessa, ms) {
 
 // Converte a execução em registros. Prazo esgotado, coletor que não responde, que quebra ou que
 // devolve algo fora do contrato: uma violação por ID da verificação, no arquivo de config. Nunca some.
-export async function coletarUma(v, raiz, execucao, carregar = carregarColetor, prazoColetor = PRAZO_COLETOR) {
+// Aviso de coletor (`entrada.avisar(texto)`, ex.: a R7 em clone raso) vai para `avisos`: aparece na
+// saída e não reprova.
+export async function coletarUma(v, raiz, execucao, carregar = carregarColetor, prazoColetor = PRAZO_COLETOR, avisos = []) {
   const falha = (detalhe) => v.ids.map((id) => ({ id, arquivo: v.config, detalhe }))
   if (execucao.prazoEsgotado) {
     return falha(`não executou: prazo esgotado (${execucao.prazo} s); o comando foi encerrado. Veja ${path.basename(execucao.log)}`)
@@ -148,6 +150,7 @@ export async function coletarUma(v, raiz, execucao, carregar = carregarColetor, 
           fontes,
           quebrados,
           opcoes: v.opcoes ?? {},
+          avisar: (texto) => avisos.push(limpar(texto)),
         })
       })(),
       prazoColetor,
@@ -217,9 +220,10 @@ async function principal(a) {
 
   const execucoes = await Promise.all(escolhidas.map((v) => rodar(v, raiz, saidas)))
   const todos = []
+  const avisos = []
   for (let i = 0; i < escolhidas.length; i++) {
     const v = escolhidas[i]
-    const registros = await coletarUma(v, raiz, execucoes[i])
+    const registros = await coletarUma(v, raiz, execucoes[i], carregarColetor, PRAZO_COLETOR, avisos)
     todos.push(...registros)
     if (registros.length > 0) {
       const brutas = [`${relSaidas}/${v.nome}.log`]
@@ -231,13 +235,20 @@ async function principal(a) {
 
   const linhas = consolidar(todos)
   fs.writeFileSync(path.join(saidas, 'violacoes.txt'), linhas.map((l) => `${l}\n`).join(''))
+  fs.writeFileSync(path.join(saidas, 'avisos.txt'), avisos.map((a) => `aviso: ${a}\n`).join(''))
   apontarUltima(saidas)
   limparAntigas(saidas)
+
+  if (avisos.length > 0) {
+    console.log('')
+    console.log('==> avisos (não reprovam)')
+    for (const a of avisos) console.log(`aviso: ${a}`)
+  }
 
   console.log('')
   if (linhas.length === 0) {
     console.log('==> resultado')
-    console.log(`gates ok (${escolhidas.length} verificações, nenhuma violação)`)
+    console.log(`gates ok (${escolhidas.length} verificações, nenhuma violação${avisos.length > 0 ? `; ${avisos.length} aviso(s) acima` : ''})`)
   } else {
     console.log('==> violações (ID arquivo)')
     for (const l of linhas) console.log(l)

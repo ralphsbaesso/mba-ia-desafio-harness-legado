@@ -182,4 +182,15 @@ export const VERIFICACOES = [
     config: 'scripts/gates/agents-md.mjs',
     comando: ['node', 'scripts/gates/agents-md.mjs', '--raiz', '.', '--saida', '{saida}'],
   },
+  {
+    // R7 (spec 19): o registro de incidentes confere com o histórico (hash existe, é ancestral de HEAD
+    // e altera o arquivo-chave). Em clone raso, só o formato; o resto vira aviso, não violação.
+    nome: 'incidentes',
+    rapido: false,
+    projeto: '.',
+    ids: ['R7'],
+    coletor: 'incidentes',
+    config: 'scripts/gates/incidentes.mjs',
+    comando: ['node', 'scripts/gates/incidentes.mjs', '--raiz', '.', '--saida', '{saida}'],
+  },
 ]

@@ -12,7 +12,7 @@ arquitetura, hook de pre-commit e documentação para agentes.
 | `web/` | Front em React + Vite |
 | `blackbox/` | Suíte caixa-preta da API: o contrato, que não muda |
 | `scripts/` | Subida (`scripts/up.sh`), derrubada (`scripts/down.sh`), gates (`scripts/gates.sh`) e exemplos de violação (`scripts/violacao.sh`) |
-| `gates/violacoes/` | Exemplos de violação das regras próprias R1 a R6 |
+| `gates/violacoes/` | Exemplos de violação das regras próprias R1 a R7 |
 | `kit-gates/` | Kit do repositório base que planta violações de G1 a G10 e confere se os gates barram |
 | `.githooks/pre-commit` | Hook de tipos e lint |
 | `AGENTS.md`, `CLAUDE.md`, `docs/` | Documentação para agentes e o detalhe de tudo que este README resume |
@@ -33,7 +33,7 @@ Na raiz do clone:
 ./scripts/up.sh             # sobe banco, API, worker e front desta cópia
 ./scripts/down.sh           # derruba; preserva banco, anexos e portas
 ./scripts/down.sh --purge   # derruba e apaga banco, anexos e estado da cópia
-./scripts/gates.sh          # todas as regras (G1 a G10, R1 a R6); não precisa de nada no ar
+./scripts/gates.sh          # todas as regras (G1 a G10, R1 a R7); não precisa de nada no ar
 ./scripts/gates.sh --rapido # só tipos e lint (o que o hook roda)
 ```
 
@@ -168,10 +168,12 @@ minúsculas (ex.: `docs/gates.md#g6`).
 | R4 | Todo `AGENTS.md` com no máximo 60 linhas e só citando caminho e script npm que existem | verificador Node |
 | R5 | Fronteiras da composição: integração, fábrica do cliente Prisma e express | dependency-cruiser |
 | R6 | Rota (`api/src/http/routes/`) não monta resposta de erro: erro sai por `DomainError` | ESLint (regra própria) |
+| R7 | Registro de incidentes conferido: cada entrada na tabela, e o hash existe, é ancestral de `HEAD` e altera o arquivo-chave | verificador Node (Git) |
 
 Nenhuma regra se desliga por comentário (`noInlineConfig` no ESLint, e R3 acusa a diretiva), e uma
 guarda de cobertura acusa qualquer arquivo de `api/src` ou `web/src` que uma ferramenta deixou de
-analisar.
+analisar. Num clone raso (`git clone --depth 1`) a R7 não tem o histórico para conferir os hashes:
+avisa (`git fetch --unshallow` para conferir), confere só o formato do registro e não reprova.
 
 ### Regras próprias: motivação
 
@@ -181,11 +183,14 @@ analisar.
 - **R4:** o `CLAUDE.md` legado citava script e pastas que não existem; o `AGENTS.md` só vale curto e verdadeiro.
 - **R5:** a composição (`api/src/composition.ts`) é o único ponto de montagem; sem gate, um serviço voltaria a importar a integração.
 - **R6:** a rota da saúde respondia 503 à mão; um `res.status(4xx)` solto numa rota tira o erro do formato `{error, message}` e do mapa de status, sem nenhum gate perceber.
+- **R7:** o registro de incidentes só vale se cada hash citado existir e contiver a mudança; a conferência era manual, e um hash errado ou um histórico reescrito passaria sem ninguém ver.
 
 ### Regras próprias: aplicar o exemplo de violação
 
 Cada regra própria tem um exemplo versionado em `gates/violacoes/`, que cria um arquivo novo (nunca
-edita arquivo versionado). Com `R1` (troque pelo ID de qualquer uma, de `R1` a `R6`), a partir da raiz:
+edita arquivo versionado), com uma exceção: o da R7, cuja regra é sobre um documento que já existe,
+acrescenta uma entrada ao fim de `docs/incidentes.md`, e o `desfazer` a retira. Com `R1` (troque pelo
+ID de qualquer uma, de `R1` a `R7`), a partir da raiz:
 
 ```bash
 ./scripts/violacao.sh R1 aplicar
@@ -195,8 +200,8 @@ edita arquivo versionado). Com `R1` (troque pelo ID de qualquer uma, de `R1` a `
 
 O `aplicar` planta o arquivo; os gates falham com a linha `<ID> <arquivo plantado>` da regra e, nos
 exemplos de código (R1, R2, R3, R5 e R6), também um `G10` do mesmo arquivo (arquivo novo sem uso); no da R3
-sai ainda um `G1`, da diretiva. O `desfazer` apaga o que o exemplo criou, e o `git status` volta ao que
-era. Aplique um exemplo por vez.
+sai ainda um `G1`, da diretiva; no da R7, só `R7 docs/incidentes.md`. O `desfazer` apaga o que o exemplo
+criou (ou retira o acréscimo), e o `git status` volta ao que era. Aplique um exemplo por vez.
 
 | ID | Exemplo | O que planta |
 |---|---|---|
@@ -206,6 +211,7 @@ era. Aplique um exemplo por vez.
 | R4 | `gates/violacoes/R4-agents-md-com-caminho-inexistente/` | Um `AGENTS.md` em `api/prisma/` que cita um script inexistente |
 | R5 | `gates/violacoes/R5-servico-importa-integracao/` | Um serviço que importa o tipo da integração de IA |
 | R6 | `gates/violacoes/R6-rota-responde-erro-a-mao/` | Uma rota em `api/src/http/routes/` que responde 503 à mão |
+| R7 | `gates/violacoes/R7-entrada-sem-tabela-e-commit-errado/` | Uma entrada ao fim de `docs/incidentes.md` sem linha na tabela e com um commit que não altera o arquivo-chave |
 
 ### Kit de teste dos gates (G1 a G10)
 
@@ -281,7 +287,8 @@ Guiadas pela saída dos gates, sem afrouxar regra nem mudar a API (caixa-preta 5
 ## Registro de incidentes
 
 Os erros reais dos agentes durante o trabalho, a mudança no harness que impede cada um de se repetir e o
-hash do commit dela estão em [docs/incidentes.md](docs/incidentes.md).
+hash do commit dela estão em [docs/incidentes.md](docs/incidentes.md). A R7 confere a cada execução dos
+gates que cada hash existe, é ancestral de `HEAD` e altera o arquivo-chave citado.
 
 ## Sobre este repositório
 

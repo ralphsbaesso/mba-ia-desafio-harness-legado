@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# Planta e remove o exemplo de violação de uma regra própria (R1 a R6), guardado em
+# Planta e remove o exemplo de violação de uma regra própria (R1 a R7), guardado em
 # gates/violacoes/<exemplo>/ no formato do kit-gates/ (manifesto + arquivos/<caminho>.modelo).
-# Spec: docs/specs/09-regras-proprias.md; regras em docs/gates.md.
+# Specs: docs/specs/09-regras-proprias.md e 19-regra-r7-registro-de-incidentes.md; regras em docs/gates.md.
 #
-# Todo exemplo cria arquivo NOVO, nunca edita arquivo versionado. `aplicar` recusa se algum destino
-# já existe; `desfazer` apaga só o arquivo idêntico ao modelo e as pastas que o `aplicar` criou
-# (anotadas em .balcao/violacoes/<ID>.pastas), deixando o `git status` como estava.
+# Um `<caminho>.modelo` cria arquivo NOVO: `aplicar` recusa se algum destino já existe; `desfazer`
+# apaga só o arquivo idêntico ao modelo e as pastas que o `aplicar` criou (anotadas em
+# .balcao/violacoes/<ID>.pastas). Um `<caminho>.acrescimo` (só o exemplo da R7, cuja regra é sobre um
+# documento que já existe) acrescenta o texto ao FIM do arquivo existente: `aplicar` recusa se o
+# arquivo não existe ou já termina com o acréscimo; `desfazer` corta o acréscimo só se o arquivo ainda
+# termina exatamente com ele, devolvendo os bytes de antes. Nos dois casos o `git status` volta ao que era.
 # Bash 3.2 (macOS). Não precisa de node, git nem ambiente no ar.
 set -u
 
 USO='uso: ./scripts/violacao.sh <ID> aplicar|desfazer
 Planta (aplicar) ou remove (desfazer) o exemplo de violação da regra própria <ID> nesta cópia
 (a que contém o script). Depois de aplicar, ./scripts/gates.sh falha com a linha "<ID> <arquivo>".
-  aplicar     copia os modelos para o destino; recusa, sem tocar em nada, se algum destino já existe
-  desfazer    apaga os arquivos que o exemplo criou (só se iguais ao modelo) e as pastas que ficaram vazias
+  aplicar     copia os modelos para o destino (ou acrescenta ao fim do arquivo, no exemplo da R7);
+              recusa, sem tocar em nada, se algum destino já existe (ou já tem o acréscimo)
+  desfazer    apaga os arquivos que o exemplo criou (só se iguais ao modelo) e as pastas que ficaram
+              vazias; corta o acréscimo (só se o arquivo ainda termina com ele)
   -h, --help  mostra este uso e a lista de exemplos
 Saída: 0 ok; 1 recusado ou falha; 2 uso errado (ID ou ação desconhecidos).'
 
@@ -26,12 +31,17 @@ ANOTACOES="$RAIZ/.balcao/violacoes"
 
 campo() { grep -E "^$1=" "$2" | head -1 | cut -d= -f2- | tr -d '\r'; }
 
+# Arquivos de <exemplo>/arquivos/ com a extensão $2, relativos a essa pasta (um por linha; sem espaço).
+listar() { (cd "$1/arquivos" 2>/dev/null && find . -type f -name "*.$2" | sed 's|^\./||' | LC_ALL=C sort); }
+
 listar_exemplos() {
-  local d
+  local d verbo
   info "Exemplos (gates/violacoes/):"
   for d in "$EXEMPLOS"/*/; do
     [ -f "${d}manifesto" ] || continue
-    info "  $(campo regra "${d}manifesto")  $(basename "$d")  -> cria $(campo cita "${d}manifesto")"
+    verbo=cria
+    [ -z "$(listar "${d%/}" acrescimo)" ] || verbo="acrescenta ao fim de"
+    info "  $(campo regra "${d}manifesto")  $(basename "$d")  -> $verbo $(campo cita "${d}manifesto")"
   done
 }
 
@@ -81,16 +91,59 @@ if [ -z "$PASTA" ]; then
   exit 2
 fi
 
-# Modelos, relativos a <exemplo>/arquivos/ (um por linha; sem espaço nos caminhos).
-MODELOS=$(cd "$PASTA/arquivos" 2>/dev/null && find . -type f -name '*.modelo' | sed 's|^\./||' | LC_ALL=C sort)
-if [ -z "$MODELOS" ]; then
-  aviso "erro: $PASTA não tem arquivos/*.modelo"
+# Modelos e acréscimos, relativos a <exemplo>/arquivos/ (um por linha; sem espaço nos caminhos).
+MODELOS=$(listar "$PASTA" modelo)
+ACRESCIMOS=$(listar "$PASTA" acrescimo)
+if [ -z "$MODELOS" ] && [ -z "$ACRESCIMOS" ]; then
+  aviso "erro: $PASTA não tem arquivos/*.modelo nem arquivos/*.acrescimo"
   exit 1
 fi
 ANOTACAO="$ANOTACOES/$ID.pastas"
 
+tamanho() { wc -c <"$1" | tr -d ' '; }
+
+# 0 se o arquivo $1 termina exatamente com o conteúdo do arquivo $2.
+termina_com() {
+  local n t
+  n=$(tamanho "$2")
+  t=$(tamanho "$1")
+  [ "$t" -ge "$n" ] && tail -c "$n" "$1" | cmp -s - "$2"
+}
+
+# Corta o acréscimo do fim de cada destino; mantém (e avisa) o que não termina mais com ele.
+desfazer_acrescimos() {
+  local rel dest acr tmp primeira mantidos=0
+  for rel in $ACRESCIMOS; do
+    dest="$RAIZ/${rel%.acrescimo}"
+    acr="$PASTA/arquivos/$rel"
+    [ -f "$dest" ] || continue
+    if termina_com "$dest" "$acr"; then
+      tmp=$(mktemp "${dest}.violacao.XXXXXX") &&
+        head -c "$(($(tamanho "$dest") - $(tamanho "$acr")))" "$dest" >"$tmp" &&
+        cat "$tmp" >"$dest" && rm -f "$tmp" && {
+        info "    acréscimo retirado de ${rel%.acrescimo}"
+        REMOVIDOS=$((REMOVIDOS + 1))
+        continue
+      }
+      [ -z "${tmp:-}" ] || rm -f "$tmp"
+      aviso "    mantido o acréscimo em ${rel%.acrescimo}: não foi possível regravá-lo (permissão?); confira à mão"
+      mantidos=$((mantidos + 1))
+      continue
+    fi
+    primeira=$(grep -m1 -v '^[[:space:]]*$' "$acr")
+    if [ -n "$primeira" ] && grep -qxF -- "$primeira" "$dest"; then
+      aviso "    mantido ${rel%.acrescimo}: o acréscimo do exemplo não está mais no fim do arquivo (foi editado?); retire à mão o trecho \"$primeira\""
+      mantidos=$((mantidos + 1))
+    fi
+  done
+  [ "$mantidos" -eq 0 ]
+}
+
+REMOVIDOS=0
 desfazer() {
   local rel dest p mantidos=0 removidos=0
+  desfazer_acrescimos || mantidos=$((mantidos + 1))
+  removidos=$REMOVIDOS
   for rel in $MODELOS; do
     dest="$RAIZ/${rel%.modelo}"
     [ -e "$dest" ] || [ -L "$dest" ] || continue
@@ -145,12 +198,39 @@ for rel in $MODELOS; do
     RECUSA=1
   fi
 done
+for rel in $ACRESCIMOS; do
+  dest="$RAIZ/${rel%.acrescimo}"
+  if [ ! -f "$dest" ] || [ -L "$dest" ]; then
+    aviso "recusado: ${rel%.acrescimo} não existe (ou não é um arquivo comum); o exemplo acrescenta ao fim dele. Nada foi alterado."
+    RECUSA=1
+  elif termina_com "$dest" "$PASTA/arquivos/$rel"; then
+    aviso "recusado: ${rel%.acrescimo} já termina com o acréscimo do exemplo (exemplo já aplicado). Nada foi alterado."
+    RECUSA=1
+  else
+    primeira=$(grep -m1 -v '^[[:space:]]*$' "$PASTA/arquivos/$rel")
+    if [ -n "$primeira" ] && grep -qxF -- "$primeira" "$dest"; then
+      aviso "recusado: ${rel%.acrescimo} já contém o trecho do exemplo (\"$primeira\") fora do fim do arquivo; retire-o à mão antes de aplicar. Nada foi alterado."
+      RECUSA=1
+    fi
+  fi
+done
 [ "$RECUSA" -eq 0 ] || exit 1
 
-mkdir -p "$ANOTACOES" && : >"$ANOTACAO" || {
-  aviso "erro: não foi possível anotar as pastas criadas em $ANOTACAO"
-  exit 1
-}
+if [ -n "$MODELOS" ]; then
+  mkdir -p "$ANOTACOES" && : >"$ANOTACAO" || {
+    aviso "erro: não foi possível anotar as pastas criadas em $ANOTACAO"
+    exit 1
+  }
+fi
+for rel in $ACRESCIMOS; do
+  dest="$RAIZ/${rel%.acrescimo}"
+  if ! cat "$PASTA/arquivos/$rel" >>"$dest"; then
+    aviso "erro: não foi possível acrescentar ao fim de ${rel%.acrescimo}; desfazendo o que já foi feito"
+    desfazer
+    exit 1
+  fi
+  info "    acrescentado ao fim de ${rel%.acrescimo}"
+done
 for rel in $MODELOS; do
   dest="$RAIZ/${rel%.modelo}"
   d=$(dirname "$dest")
@@ -168,6 +248,9 @@ for rel in $MODELOS; do
   info "    criado ${rel%.modelo}"
 done
 info "Agora ./scripts/gates.sh deve falhar com a linha \"$ID $(campo cita "$PASTA/manifesto")\"."
-info "Junto dela podem sair outras linhas do mesmo arquivo (G10, por ser arquivo novo sem uso; G1 no"
-info "exemplo da R3): a que importa é a da regra $ID. Aplique um exemplo por vez."
+if [ -n "$MODELOS" ]; then
+  info "Junto dela podem sair outras linhas do mesmo arquivo (G10, por ser arquivo novo sem uso; G1 no"
+  info "exemplo da R3): a que importa é a da regra $ID."
+fi
+info "Aplique um exemplo por vez."
 info "Para desfazer: ./scripts/violacao.sh $ID desfazer"

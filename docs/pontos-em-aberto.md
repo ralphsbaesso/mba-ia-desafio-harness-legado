@@ -63,10 +63,23 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    vitest não resolvem com `moduleResolution` node10 sem `skipLibCheck`). · Trocar o
    `moduleResolution` permitiria uma passada só, mas muda como o projeto resolve módulos. ·
    **Decisão esperada:** manter as duas passadas, ou trocar o `moduleResolution`.
-3. **Nada confere automaticamente o [registro de incidentes](incidentes.md):** que cada hash citado
-   existe na `main` e que `git show --stat <hash>` lista o arquivo-chave da entrada. · A R4 só vigia o
-   `AGENTS.md`; hoje a conferência é manual. · **Decisão esperada:** criar uma verificação nos gates
-   (hash existe e contém o arquivo citado), ou manter a conferência manual na revisão.
+3. **A [R7](gates.md#r7) avisa, em vez de reprovar, num clone raso.** Com
+   `git rev-parse --is-shallow-repository` = `true`, os hashes do [registro de incidentes](incidentes.md)
+   não estão todos na cópia; a R7 confere só o formato (linha de commit, tabela, formato do hash) e
+   imprime "clone raso: registro de incidentes não conferido; `git fetch --unshallow` para conferir" no
+   bloco `==> avisos` dos gates, que saem com 0. Para isso o executor ganhou um canal de aviso do
+   coletor (`entrada.avisar`), que não vira violação. · Reprovar um clone raso por uma regra de
+   documento barraria quem só quer rodar os gates de código (CI com `--depth 1`, avaliador), sem que o
+   código tenha problema; avisar deixa o registro sem conferência nesse clone. · **Decisão esperada:**
+   manter o aviso, ou reprovar (violação `R7 docs/incidentes.md` "clone raso") e exigir histórico
+   completo.
+4. **O exemplo de violação da R7 edita um arquivo versionado.** A spec 09 diz que todo exemplo cria
+   arquivo novo e nunca edita arquivo versionado, mas a R7 só lê `docs/incidentes.md`, que já existe:
+   não há arquivo novo que a viole. O exemplo é um `.acrescimo` que `./scripts/violacao.sh R7 aplicar`
+   põe no fim do registro; o `desfazer` corta exatamente esses bytes, e só se o arquivo ainda termina
+   com eles (se foi editado depois, avisa e não mexe). O `git status` volta ao que era, como nos outros.
+   · Alternativa seria a R7 ler também outro arquivo só para o exemplo, o que muda a regra por causa do
+   exemplo. · **Decisão esperada:** aceitar a exceção, ou trocar o mecanismo do exemplo.
 
 ## Validação final
 
