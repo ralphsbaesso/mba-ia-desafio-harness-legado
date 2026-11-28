@@ -7,7 +7,7 @@ import { TicketService } from '../../services/ticket-service'
 import { ticketRepository } from '../../repositories/ticket-repository'
 import { replyRepository } from '../../repositories/reply-repository'
 import { attachmentRepository } from '../../repositories/attachment-repository'
-import { AttachmentService } from '../../services/attachment-service'
+import { AttachmentService, UploadedFile } from '../../services/attachment-service'
 import { userRepository } from '../../repositories/user-repository'
 import { loadConfig } from '../../config/env'
 
@@ -42,6 +42,11 @@ function toReplyJson(r: any) {
     createdAt: r.createdAt.toISOString(),
     author: r.author,
   }
+}
+
+function toUploadedFile(file: Express.Multer.File | undefined): UploadedFile | undefined {
+  if (!file) return undefined
+  return { originalName: file.originalname, mimeType: file.mimetype, size: file.size, content: file.buffer }
 }
 
 router.use(requireAuth)
@@ -102,7 +107,7 @@ router.post(
   '/:id/attachments',
   upload.single('file'),
   asyncHandler(async (req, res) => {
-    const attachment = await attachmentService.upload(req, req.params.id)
+    const attachment = await attachmentService.upload(req.user, req.params.id, toUploadedFile(req.file))
     res.status(201).json(attachment)
   }),
 )

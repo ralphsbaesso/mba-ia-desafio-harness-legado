@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AuthService, EmailTakenError, InvalidCredentialsError } from './auth-service'
+import { AuthService } from './auth-service'
 import { NewUser, UserRepository } from '../repositories/user-repository'
 
 class FakeUserRepository implements UserRepository {
@@ -30,9 +30,10 @@ describe('AuthService', () => {
   it('recusa e-mail repetido', async () => {
     const service = new AuthService(new FakeUserRepository())
     await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
-    await expect(service.register({ name: 'Outra', email: 'maria@x.com', password: '12345678' })).rejects.toBeInstanceOf(
-      EmailTakenError,
-    )
+    await expect(service.register({ name: 'Outra', email: 'maria@x.com', password: '12345678' })).rejects.toMatchObject({
+      code: 'email_taken',
+      message: 'E-mail já cadastrado',
+    })
   })
 
   it('faz login com a senha certa e recusa a errada', async () => {
@@ -40,8 +41,9 @@ describe('AuthService', () => {
     await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
     const user = await service.login({ email: 'maria@x.com', password: '12345678' })
     expect(user.email).toBe('maria@x.com')
-    await expect(service.login({ email: 'maria@x.com', password: 'errada123' })).rejects.toBeInstanceOf(
-      InvalidCredentialsError,
-    )
+    await expect(service.login({ email: 'maria@x.com', password: 'errada123' })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+      message: 'E-mail ou senha inválidos',
+    })
   })
 })
