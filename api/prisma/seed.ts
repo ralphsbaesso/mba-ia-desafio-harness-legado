@@ -1,7 +1,8 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { loadConfig } from '../src/config/env'
 
-const prisma = new PrismaClient()
+const prisma = new PrismaClient({ datasources: { db: { url: loadConfig().databaseUrl } } })
 
 async function main() {
   const admin = await prisma.user.create({

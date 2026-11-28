@@ -6,6 +6,11 @@ export type Classification = {
   priority: TicketPriority
 }
 
+export type AiSettings = {
+  mode: 'fake' | 'openai'
+  apiKey: string | undefined
+}
+
 type TicketInput = {
   title: string
   description: string
@@ -47,12 +52,12 @@ export function suggestReplyFake(input: { customerName: string; title: string })
   return `Olá, ${input.customerName}! Recebemos o seu chamado "${input.title}" e a nossa equipe já está analisando.`
 }
 
-function openaiClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+function openaiClient(apiKey: string | undefined) {
+  return new OpenAI({ apiKey })
 }
 
-async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> {
-  const completion = await openaiClient().chat.completions.create({
+async function classifyWithOpenAI(ticket: TicketInput, apiKey: string | undefined): Promise<Classification> {
+  const completion = await openaiClient(apiKey).chat.completions.create({
     model: MODEL,
     response_format: { type: 'json_object' },
     messages: [
@@ -72,16 +77,19 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
   return { category: data.category, priority: data.priority }
 }
 
-export async function classifyTicket(ticket: TicketInput): Promise<Classification> {
-  if (process.env.AI_MODE === 'openai') {
-    return classifyWithOpenAI(ticket)
+export async function classifyTicket(ticket: TicketInput, ai: AiSettings): Promise<Classification> {
+  if (ai.mode === 'openai') {
+    return classifyWithOpenAI(ticket, ai.apiKey)
   }
   return classifyFake(ticket)
 }
 
-export async function suggestReply(input: { customerName: string; title: string; description: string }) {
-  if (process.env.AI_MODE === 'openai') {
-    const completion = await openaiClient().chat.completions.create({
+export async function suggestReply(
+  input: { customerName: string; title: string; description: string },
+  ai: AiSettings,
+) {
+  if (ai.mode === 'openai') {
+    const completion = await openaiClient(ai.apiKey).chat.completions.create({
       model: MODEL,
       messages: [
         { role: 'system', content: 'Você é um atendente de suporte educado. Escreva uma resposta curta em português.' },

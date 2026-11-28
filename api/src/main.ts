@@ -1,7 +1,8 @@
-import { app } from './http/app'
+import { loadConfig } from './config/env'
+import { createApp } from './http/app'
 
-const port = process.env.PORT || 4000
+const config = loadConfig()
 
-app.listen(port, () => {
-  console.log(`API rodando em http://localhost:${port}`)
+createApp({ webOrigins: config.webOrigins }).listen(config.port, () => {
+  console.log(`API rodando em ${config.publicUrl}`)
 })

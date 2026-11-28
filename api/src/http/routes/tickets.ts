@@ -9,10 +9,12 @@ import { replyRepository } from '../../repositories/reply-repository'
 import { attachmentRepository } from '../../repositories/attachment-repository'
 import { AttachmentService } from '../../services/attachment-service'
 import { userRepository } from '../../repositories/user-repository'
+import { loadConfig } from '../../config/env'
 
+const config = loadConfig()
 const router = Router()
 const ticketService = new TicketService(ticketRepository, replyRepository)
-const attachmentService = new AttachmentService(attachmentRepository, ticketService)
+const attachmentService = new AttachmentService(attachmentRepository, ticketService, config.uploadDir)
 const upload = multer({ storage: multer.memoryStorage() })
 
 export function toTicketJson(t: any) {
@@ -115,8 +117,8 @@ router.post(
     const customer = await userRepository.findById(ticket.customerId)
     const customerName = customer ? customer.name : 'cliente'
 
-    if (process.env.AI_MODE === 'openai') {
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+    if (config.aiMode === 'openai') {
+      const openai = new OpenAI({ apiKey: config.openaiApiKey })
       const completion = await openai.chat.completions.create({
         model: 'gpt-4o-mini',
         messages: [

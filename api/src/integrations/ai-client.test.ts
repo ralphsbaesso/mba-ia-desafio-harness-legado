@@ -57,8 +57,11 @@ describe('classifyFake', () => {
 })
 
 describe('classifyTicket', () => {
-  it('usa o fake por padrão', async () => {
-    const result = await classifyTicket({ title: 'Reembolso', description: 'Quero o reembolso da compra' })
+  it('usa o fake no modo fake', async () => {
+    const result = await classifyTicket(
+      { title: 'Reembolso', description: 'Quero o reembolso da compra' },
+      { mode: 'fake', apiKey: undefined },
+    )
     expect(result.category).toBe('billing')
   })
 })

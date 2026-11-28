@@ -1,11 +1,14 @@
 import { PrismaClient } from '@prisma/client'
 import { classifyTicket } from '../integrations/ai-client'
+import { loadConfig } from '../config/env'
+
+const config = loadConfig()
 
 const prisma = new PrismaClient({
-  datasources: { db: { url: process.env.DATABASE_URL } },
+  datasources: { db: { url: config.databaseUrl } },
 })
 
-const interval = Number(process.env.TRIAGE_INTERVAL_MS || 2000)
+const interval = config.triageIntervalMs
 
 async function runOnce() {
   const tickets = await prisma.ticket.findMany({
@@ -16,7 +19,7 @@ async function runOnce() {
 
   for (const ticket of tickets) {
     try {
-      const result = await classifyTicket(ticket)
+      const result = await classifyTicket(ticket, { mode: config.aiMode, apiKey: config.openaiApiKey })
       await prisma.ticket.update({
         where: { id: ticket.id },
         data: { category: result.category, priority: result.priority, triageStatus: 'done' },
