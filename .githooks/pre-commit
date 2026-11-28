@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Hook de pre-commit do Balcão (spec docs/specs/11-hook-pre-commit.md).
+#
+# O que roda: ./scripts/gates.sh --rapido, que são os gates de TIPO e de LINT em api/ e web/:
+#   G1  tipos: tsc --noEmit (api/tsconfig.json, api/tsconfig.dts.json, web/tsconfig.json)
+#   G2  lint:  ESLint + typescript-eslint, sem erro nem warning (api/ e web/)
+# O mesmo lint também acusa G5, G6 (express global), G10 (tag que esconde export), R1 e R2.
+# Testes, regras de import (dependency-cruiser), knip, R3, R4 e R5 ficam no gate completo:
+# ./scripts/gates.sh. Detalhe de cada regra: docs/gates.md.
+#
+# Verifica o PROJETO INTEIRO como está no disco (árvore de trabalho), não só o que está em stage:
+# erro num arquivo fora do stage também bloqueia; erro só no stage, já corrigido no disco, passa.
+# Não sobe ambiente, não usa banco e não pega a trava da cópia. Se falta node_modules, o gates.sh
+# instala com npm ci (demora na primeira vez).
+#
+# Ativado por ./scripts/up.sh (git config core.hooksPath .githooks). Desativar:
+# git config --unset core.hooksPath. Pular uma vez: git commit --no-verify.
+# Bash 3.2 (macOS).
+set -u
+
+# O Git roda o hook na raiz da worktree do commit; é ela que é verificada.
+RAIZ=$(pwd -P)
+
+# O que entra neste commit, lido do índice do commit (GIT_INDEX_FILE, que em `commit -a` e
+# `commit <arquivo>` é temporário): só para dizer, ao bloquear, quais arquivos acusados estão fora dele.
+NO_COMMIT=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null) || NO_COMMIT=""
+
+# GIT_DIR, GIT_INDEX_FILE, GIT_PREFIX etc. vêm exportados pelo Git. Os gates verificam a cópia pela
+# pasta, como fora do hook (scripts/lib/identidade.mjs e a guarda de cobertura também as ignoram).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+
+if [ ! -x "$RAIZ/scripts/gates.sh" ]; then
+  printf 'pre-commit: %s/scripts/gates.sh não encontrado; commit bloqueado.\n' "$RAIZ" >&2
+  printf 'pre-commit: para pular o hook nesta cópia: git commit --no-verify\n' >&2
+  exit 1
+fi
+
+# Commit feito por IDE/GUI pode chegar sem o node no PATH: dizer isso, em vez de "violação".
+if ! command -v node >/dev/null 2>&1; then
+  {
+    printf 'pre-commit: node não encontrado no PATH do hook (commit feito por IDE ou interface gráfica?).\n'
+    printf 'pre-commit: COMMIT NÃO FEITO; os arquivos continuam em stage. Os gates de tipo e lint precisam do Node.js 22.\n'
+    printf 'pre-commit: faça o commit num terminal com o node no PATH, ou ponha o node no PATH da IDE.\n'
+  } >&2
+  exit 1
+fi
+
+printf '==> pre-commit: G1 tipos (tsc) e G2 lint (ESLint) em api/ e web/: ./scripts/gates.sh --rapido\n'
+for pasta in api web; do
+  [ -d "$RAIZ/$pasta/node_modules" ] ||
+    printf '    %s/node_modules não existe: o gates.sh vai rodar npm ci agora (para preparar antes: ./scripts/up.sh)\n' "$pasta"
+done
+
+# Saída guardada e mostrada inteira só quando bloqueia: no commit aceito basta uma linha.
+SAIDA=$(mktemp "${TMPDIR:-/tmp}/balcao-pre-commit.XXXXXX") || {
+  printf 'pre-commit: não foi possível criar arquivo temporário; commit bloqueado.\n' >&2
+  exit 1
+}
+trap 'rm -f "$SAIDA"' EXIT
+INICIO=$(date +%s)
+"$RAIZ/scripts/gates.sh" --rapido </dev/null >"$SAIDA" 2>&1
+CODIGO=$?
+DURACAO=$(($(date +%s) - INICIO))
+
+if [ "$CODIGO" -eq 0 ]; then
+  printf 'pre-commit: tipos e lint ok (%s s) · gates completos: ./scripts/gates.sh\n' "$DURACAO"
+  exit 0
+fi
+
+# Só é "violação" quando o código é 1 E a saída traz o bloco final; o resto é gate que não rodou.
+if [ "$CODIGO" -eq 1 ] && grep -q '^==> violações' "$SAIDA"; then
+  {
+    cat "$SAIDA"
+    printf '\n'
+    printf 'pre-commit: COMMIT NÃO FEITO: violação de tipo ou de lint (lista acima, uma linha "<ID> <arquivo>"). Os arquivos continuam em stage.\n'
+    printf 'pre-commit: o hook verifica o projeto inteiro no disco, não só o stage: o arquivo pode estar fora do commit.\n'
+    # Linhas "<ID> <arquivo>" do bloco final cujo arquivo existe e não está no commit.
+    sed -n '/^==> violações/,/^$/p' "$SAIDA" | sed -n 's/^[GR][0-9][0-9]* //p' | sort -u |
+      while IFS= read -r arquivo; do
+        [ -e "$RAIZ/$arquivo" ] || continue
+        printf '%s\n' "$NO_COMMIT" | grep -Fqx -- "$arquivo" ||
+          printf 'pre-commit:   fora deste commit (só na árvore de trabalho): %s\n' "$arquivo"
+      done
+    printf 'pre-commit: corrija e tente de novo; gates completos: ./scripts/gates.sh; detalhe das regras: docs/gates.md\n'
+  } >&2
+  exit 1
+fi
+
+{
+  printf -- '--- fim da saída de ./scripts/gates.sh --rapido ---\n'
+  tail -n 30 "$SAIDA"
+  printf -- '---\n'
+  printf 'pre-commit: COMMIT NÃO FEITO: os gates não conseguiram rodar (./scripts/gates.sh --rapido saiu com código %s, sem lista de violações). Os arquivos continuam em stage.\n' "$CODIGO"
+  printf 'pre-commit: veja a causa acima; para preparar a cópia: ./scripts/up.sh; para rodar à mão: ./scripts/gates.sh --rapido\n'
+} >&2
+exit 1

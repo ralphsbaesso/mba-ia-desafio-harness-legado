@@ -7,13 +7,19 @@ import { ehPrincipal, lerOpcoes, rodarCli, ErroDeUso } from './cli.mjs'
 
 const TAMANHO_HASH = 10
 const TAMANHO_MAXIMO_NOME = 40
-// Dentro de um hook do Git estas variáveis vêm herdadas e fariam o rev-parse responder pelo
-// repositório do hook, não pela pasta pedida.
-const VARIAVEIS_DO_GIT = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']
+// Dentro de um hook do Git (ou de um `git --git-dir/--work-tree`) estas variáveis vêm herdadas e
+// fariam o git responder pelo repositório, pela árvore ou pelo índice de quem as exportou, não pela
+// pasta pedida em `-C`. Toda chamada ao git dos scripts usa este ambiente (spec 11).
+const VARIAVEIS_DO_GIT = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR']
+
+export function ambienteSemGit(base = process.env) {
+  const env = { ...base }
+  for (const nome of VARIAVEIS_DO_GIT) delete env[nome]
+  return env
+}
 
 export function resolverRaiz(dir = process.cwd()) {
-  const env = { ...process.env }
-  for (const nome of VARIAVEIS_DO_GIT) delete env[nome]
+  const env = ambienteSemGit()
   let saida
   try {
     saida = execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], {

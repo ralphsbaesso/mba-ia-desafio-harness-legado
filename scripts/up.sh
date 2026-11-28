@@ -133,10 +133,45 @@ PORTA_WEB=$(escolher_porta front "$PORTA_WEB_ANTERIOR" "$PORTA_PADRAO_WEB" "$POR
   falhar "não foi possível escolher a porta do front"
 
 # ---------------------------------------------------------------------------------------------
+# Spec 11. A configuração é do repositório (vale para todas as worktrees); o caminho relativo resolve
+# para o .githooks/ da worktree em que o commit acontece. Sem as GIT_* herdadas: um GIT_DIR de fora
+# faria o config ser gravado em outro repositório. O hook é requisito: sem ele executável, a subida
+# falha (o Git ignora em silêncio um hook sem o bit de execução: zip, core.fileMode=false, chmod -x).
+git_da_copia() { env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR git -C "$RAIZ" "$@"; }
 if [ -d "$RAIZ/.githooks" ]; then
   etapa "hook do Git"
-  git -C "$RAIZ" config core.hooksPath .githooks ||
-    aviso "    aviso: não foi possível ativar core.hooksPath (a cópia é um repositório Git?); seguindo sem o hook"
+  HOOK="$RAIZ/.githooks/pre-commit"
+  [ -f "$HOOK" ] || falhar ".githooks/pre-commit não existe nesta cópia; restaure com: git checkout -- .githooks/pre-commit"
+  if [ ! -x "$HOOK" ]; then
+    chmod +x "$HOOK" 2>/dev/null && [ -x "$HOOK" ] ||
+      falhar ".githooks/pre-commit não é executável e não foi possível dar o bit (chmod +x); sem ele o Git ignora o hook" ""         "Rode chmod +x .githooks/pre-commit (num sistema de arquivos que guarde permissões) e suba de novo."
+    info "    .githooks/pre-commit estava sem o bit de execução (zip, core.fileMode=false?): reposto com chmod +x"
+  fi
+  # Hooks próprios em .git/hooks: lidos ANTES de gravar core.hooksPath (depois disso, --git-path hooks
+  # já devolveria .githooks). O diretório comum serve a todas as worktrees.
+  HOOKS_ANTES=$(git_da_copia config core.hooksPath 2>/dev/null) || HOOKS_ANTES=""
+  DIR_COMUM=$(git_da_copia rev-parse --git-common-dir 2>/dev/null) || DIR_COMUM=""
+  case $DIR_COMUM in
+    '') ;;
+    /*) ;;
+    *) DIR_COMUM="$RAIZ/$DIR_COMUM" ;;
+  esac
+  HOOKS_PROPRIOS=""
+  if [ -n "$DIR_COMUM" ] && [ -d "$DIR_COMUM/hooks" ]; then
+    for f in "$DIR_COMUM/hooks"/*; do
+      case $f in *.sample) continue ;; esac
+      [ -f "$f" ] && [ -x "$f" ] && HOOKS_PROPRIOS="$HOOKS_PROPRIOS ${f##*/}"
+    done
+  fi
+  git_da_copia config core.hooksPath .githooks ||
+    falhar "não foi possível gravar core.hooksPath (git config core.hooksPath .githooks)"
+  info "    hook de pre-commit ativo: core.hooksPath=.githooks (tipos e lint antes de cada commit, em todas as worktrees)"
+  if [ -n "$HOOKS_ANTES" ] && [ "$HOOKS_ANTES" != .githooks ]; then
+    info "    aviso: core.hooksPath era \"$HOOKS_ANTES\" e foi trocado; os hooks de lá não rodam mais. Desfazer: git config --unset core.hooksPath"
+  fi
+  if [ -n "$HOOKS_PROPRIOS" ]; then
+    info "    aviso: hooks próprios em .git/hooks (${HOOKS_PROPRIOS# }) deixam de rodar enquanto core.hooksPath estiver ativo. Desfazer: git config --unset core.hooksPath"
+  fi
 fi
 
 # ---------------------------------------------------------------------------------------------

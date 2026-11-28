@@ -44,7 +44,9 @@ do ambiente, nos comentários de `scripts/up.sh`, `scripts/down.sh`, `scripts/li
    `api/.env`, ou removê-lo.
 10. **O README legado e o `api/.env.example` ainda descrevem o passo a passo antigo** (`localhost:5432`,
     três terminais). · O README é de outra tarefa. · **Decisão esperada:** nenhuma; corrigir na
-    tarefa 17 (README).
+    tarefa 17 (README), que também precisa trazer o aviso da spec 11 (item 5a): `core.hooksPath`
+    substitui `.git/hooks` em todas as worktrees, e desfaz-se com `git config --unset core.hooksPath`
+    (hoje o aviso está em `docs/gates.md`, seção "Hook de pre-commit").
 
 ## Gates
 

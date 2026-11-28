@@ -603,6 +603,26 @@ test('guarda: lista por extensão sem diferenciar maiúsculas, respeita .gitigno
   assert.deepEqual(listarFontes(dir, ['src'], ['*']).fontes, ['src/.oculto/e.d.mts', 'src/B.TS', 'src/a.ts', 'src/c.jsx', 'src/d.md'])
 })
 
+test('guarda: ignora GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE herdados (ex.: hook de outro repositório)', (t) => {
+  const dir = pastaTemporaria(t)
+  const outro = pastaTemporaria(t)
+  for (const d of [dir, outro]) execFileSync('git', ['init', '-q', d])
+  fs.mkdirSync(path.join(dir, 'src'))
+  fs.writeFileSync(path.join(dir, 'src/a.ts'), '')
+  const nomes = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']
+  const antes = Object.fromEntries(nomes.map((k) => [k, process.env[k]]))
+  t.after(() => {
+    for (const [k, v] of Object.entries(antes)) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  })
+  process.env.GIT_DIR = path.join(outro, '.git')
+  process.env.GIT_WORK_TREE = outro
+  process.env.GIT_INDEX_FILE = path.join(outro, '.git/index')
+  assert.deepEqual(listarFontes(dir, ['src'], ['ts']).fontes, ['src/a.ts'])
+})
+
 test('executor: comando que passa do prazo é encerrado com o grupo e vira violação por ID', async (t) => {
   const dir = pastaTemporaria(t)
   const pidNeto = path.join(dir, 'neto.pid')

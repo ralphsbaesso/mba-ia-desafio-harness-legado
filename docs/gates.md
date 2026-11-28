@@ -73,6 +73,45 @@ ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1 e R2, esses IDs
 G3, G4, G7, G8, G9, o resto de G10, R3, R4 e R5 só no completo. O rápido é definido por verificação,
 não por ID.
 
+## Hook de pre-commit
+
+Spec [11](specs/11-hook-pre-commit.md). `.githooks/pre-commit` roda `./scripts/gates.sh --rapido` na
+raiz da worktree do commit e bloqueia o commit quando ele sai com código diferente de 0: G1, tipos
+(`tsc`), e G2, lint (ESLint), em `api/` e `web/`, mais o que o mesmo lint acusa (G5, G6, G10 de tag,
+R1, R2). Leva poucos segundos com `node_modules` instalado; não sobe ambiente, não usa banco e não pega
+a trava da cópia, então funciona com a cópia derrubada. Commit aceito mostra
+`pre-commit: tipos e lint ok (N s) · gates completos: ./scripts/gates.sh`; bloqueado, a saída normal
+dos gates (detalhe, lista `<ID> <arquivo>`, resumo) e as linhas do hook: que o commit não foi feito e
+os arquivos continuam em stage, quais arquivos acusados estão fora deste commit (só na árvore de
+trabalho) e como rodar o completo. Se os gates não conseguem rodar (sem lista de violações), o hook
+diz isso e mostra o fim da saída; sem `node` no PATH do hook (commit por IDE), bloqueia antes, com
+mensagem própria.
+
+- **Ativação:** `./scripts/up.sh` roda `git config core.hooksPath .githooks` a cada subida e diz na
+  saída que o hook ficou ativo. A configuração é do repositório (`.git/config`), não da worktree: vale
+  para todas as worktrees, e o caminho relativo resolve para o `.githooks/` da worktree em que o
+  commit acontece (cada uma roda os próprios gates, nos próprios arquivos). Num clone novo, antes da
+  primeira subida, não há hook.
+- **Bit de execução:** sem ele o Git ignora o hook em silêncio (zip, `core.fileMode=false`,
+  `chmod -x`); a subida repõe com `chmod +x` e avisa, e falha se não conseguir.
+- **`core.hooksPath` substitui `.git/hooks`:** enquanto estiver configurado, os hooks que você tinha
+  em `.git/hooks/` não rodam (nenhum deles, não só o pre-commit). A subida avisa quando troca um valor
+  anterior e quando há hook próprio executável em `.git/hooks/` (fora os `.sample`). Para desfazer: `git config --unset core.hooksPath` (a próxima subida ativa de novo).
+- **Projeto inteiro, como está no disco:** o hook verifica a árvore de trabalho, não o conteúdo em
+  stage. Erro num arquivo modificado ou novo que não entra no commit também bloqueia (a mensagem
+  avisa); corrija, ou guarde o arquivo fora da cópia. **Limite conhecido:** arquivo com erro em stage,
+  mas já corrigido no disco e não readicionado, passa (o commit leva a versão com erro). O gate
+  completo, `./scripts/gates.sh`, tem o mesmo comportamento.
+- **Variáveis do Git:** dentro do hook o Git exporta `GIT_DIR` (em worktree), `GIT_INDEX_FILE`
+  (temporário em `git commit -a` e `git commit <arquivo>`), `GIT_PREFIX` etc. O hook as remove antes
+  dos gates, e `scripts/lib/identidade.mjs` e a guarda de cobertura também as ignoram: a cópia é
+  sempre a pasta. A lista da guarda vem do índice mais `--others` (disco), então nenhum arquivo novo
+  some com índice temporário.
+- **Sem `node_modules`:** o `gates.sh` roda `npm ci` dentro do hook (o hook avisa; demora na primeira
+  vez e precisa de rede). Para preparar antes: `./scripts/up.sh`.
+- **Pular:** `git commit --no-verify` não roda o hook. Ele é a primeira barreira, não a única: o gate
+  completo continua sendo `./scripts/gates.sh`.
+
 ## Proteções
 
 Valem para todas as regras.

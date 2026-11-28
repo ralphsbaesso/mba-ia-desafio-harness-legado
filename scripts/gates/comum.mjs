@@ -17,6 +17,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { ambienteSemGit } from '../lib/identidade.mjs'
 
 const LIMITE_DETALHE = 400
 
@@ -80,12 +81,17 @@ export function linksQuebrados(entrada, id) {
 // extensões pedidas (sem diferenciar maiúsculas; '*' = todo arquivo) e `quebrados`, links
 // simbólicos sem destino.
 // Sem `cobre`, não há guarda. Se o git falha, fontes = null (a guarda acusa).
+// Sem as variáveis GIT_* herdadas: com GIT_DIR e GIT_WORK_TREE de outro repositório (um hook de
+// fora, um `git --git-dir/--work-tree`) a lista vinha vazia e a guarda ficava muda. Dentro do
+// pre-commit desta cópia, o índice do commit (GIT_INDEX_FILE, temporário em `commit -a` ou
+// `commit <arquivo>`) não importa: `--others` traz do disco o que não está nele.
 export function listarFontes(raiz, cobre, extensoes = []) {
   if (!cobre || cobre.length === 0) return { fontes: undefined, quebrados: [] }
   let lista
   try {
     lista = execFileSync('git', ['-C', raiz, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...cobre], {
       encoding: 'utf8',
+      env: ambienteSemGit(),
       maxBuffer: 64 * 1024 * 1024,
       timeout: 60_000, // git preso (trava de índice, disco) vira "listagem falhou", não trava os gates
     })

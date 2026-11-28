@@ -17,6 +17,9 @@ o detalhe fica em `docs/`.
 - `./scripts/gates.sh` roda todas as verificações e termina com uma linha `<ID> <arquivo>` por
   violação; sai com 0 só quando não há nenhuma. Não precisa do ambiente no ar.
 - `./scripts/gates.sh --rapido` roda só tipos e lint.
+- O hook `.githooks/pre-commit` roda o modo rápido e bloqueia o commit com violação, inclusive em
+  arquivo fora do stage. Só fica ativo depois da primeira subida; antes dela, rode
+  `./scripts/gates.sh --rapido` à mão. Corrija; não use `git commit --no-verify`.
 - O que cada regra (G1 a G10, R1 a R5) exige e como corrigir: [docs/gates.md](docs/gates.md).
 - Corrija a violação; não a esconda. Comentário de supressão e arquivo fora da verificação
   também são barrados.
