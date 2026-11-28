@@ -45,6 +45,10 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
 | I-20 | Dois revisores plantando na mesma cópia (tarefa 06) | processo | `27a8b3e` | `scripts/gates.sh` | barreira nova |
 | I-21 | Dois revisores escrevendo na mesma cópia (tarefa 13) | processo | `86417c7` | `docs/gates.md` | só aviso |
 | I-22 | Teste do hook em clone sem identidade do Git | gate que escapa | `1a5e60d` | `scripts/up.sh` | barreira nova (avisa, não impede) |
+| I-23 | Comando de bash executado no zsh da ferramenta | processo | `c81de9e` | `AGENTS.md` | só aviso |
+| I-24 | Sinal na janela spawn→registro e líder zumbi "vivo" | dado/sessão | `01d297f` | `scripts/lib/processo.mjs` | barreira nova |
+| I-25 | R6 acusando o `Response` global do fetch | gate falso | `dd8efb2` | `scripts/gates/plugin-eslint.mjs` | barreira nova |
+| I-26 | R7 com `####`, cerca sem fechar e aviso sem rastro | gate falso / gate que escapa | `b76b20d` | `scripts/gates/incidentes.mjs` | barreira nova |
 
 ## Modelo de entrada
 
@@ -144,6 +148,21 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   `docs/ambiente.md`.
 - **Commit:** `1a5e60d` · `scripts/up.sh`
 
+### I-24 · Sinal na janela spawn→registro e líder zumbi contado como vivo (tarefa 19)
+
+- **O que aconteceu:** o agente da tarefa 19 entregou primeiro um lançador que fechava a janela entre o
+  `spawn` e a gravação do registro só para SIGINT e SIGTERM, e que tratava zumbi só na conferência do
+  grupo. A revisão de QA mostrou que SIGHUP abria a mesma janela (processo no ar sem registro) e que um
+  líder zumbi continuava "vivo" em `estaVivo`, com a subida recusando por "já está no ar". Corrigido
+  antes do commit.
+- **Mudança no harness:** `scripts/lib/processo.mjs`: `SINAIS_ADIADOS` (SIGINT, SIGTERM, SIGHUP,
+  SIGQUIT) adiados até o registro estar gravado; `ehZumbi` usado no estado do líder (zumbi conta como
+  "morto") e na conferência do grupo (grupo só de zumbis conta como encerrado).
+  `scripts/lib/processo.test.mjs`: testes parametrizados pelos quatro sinais (na janela, antes do
+  `spawn`, sem tratador sobrando) e de líder zumbi ("estaVivo dá false; iniciar não recusa com 'já
+  está no ar'"), inclusive com um zumbi real. Barreira nova.
+- **Commit:** `01d297f` · `scripts/lib/processo.mjs`
+
 ## Gates
 
 ### I-08 · Escapes de G1 e G2 por comentário, `.d.ts` e pasta com ponto
@@ -242,6 +261,33 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   herdados".
 - **Commit:** `5e60eaf` · `scripts/gates/comum.mjs`
 
+### I-25 · R6 acusando o `Response` global do fetch (tarefa 21)
+
+- **O que aconteceu:** o agente da tarefa 21 escreveu a primeira versão da R6 tratando qualquer
+  parâmetro anotado `Response` como a resposta do Express; ela acusava o `Response` global do fetch
+  usado em teste de rota (falso positivo que o revisor de QA reproduziu num clone). A mesma revisão
+  apontou ramos de defesa que a spec não pedia. Corrigido antes do commit.
+- **Mudança no harness:** `scripts/gates/plugin-eslint.mjs`: o parâmetro só conta quando o tipo vem
+  do express (`tiposResponse`, do `import { Response [as R] } from 'express'`; `modulosExpress`, para
+  `<ns>.Response` de import do express e `Express.Response`); o comentário da regra diz "o `Response`
+  global do fetch não conta". `scripts/gates/plugin-eslint.test.mjs`: caso "o `Response` global do
+  fetch (sem import do express)" que não pode ser acusado, ao lado dos que têm de ser. Barreira nova.
+- **Commit:** `dd8efb2` · `scripts/gates/plugin-eslint.mjs`
+
+### I-26 · R7 com subtítulo `####`, cerca sem fechar e aviso sem rastro (tarefa 22)
+
+- **O que aconteceu:** o agente da tarefa 22 escreveu a primeira versão da R7 com três falhas,
+  apontadas pela revisão de QA: um subtítulo `####` dentro de uma entrada dava falso positivo; uma
+  cerca de código sem fechar escondia o resto do arquivo sem achado; o aviso de clone raso não deixava
+  rastro na pasta da execução. Corrigido antes do commit.
+- **Mudança no harness:** `scripts/gates/incidentes.mjs`: a entrada vai até o próximo título de nível
+  1 a 3 ("subtítulo `####` dentro dela não a encerra"), e cerca aberta até o fim do arquivo vira o
+  achado "cerca de código sem fechar (o resto do arquivo não foi lido)". `scripts/gates/executar.mjs`:
+  os avisos dos coletores vão para `avisos.txt` na pasta da execução, além do bloco `==> avisos`.
+  Testes em `scripts/gates/regras-proprias.test.mjs` (`####`, cerca sem fechar, clone raso) e
+  `scripts/gates/coletores.test.mjs` (aviso de coletor não vira violação). Barreira nova.
+- **Commit:** `b76b20d` · `scripts/gates/incidentes.mjs`
+
 ## Correção do legado
 
 ### I-17 · Testes de integração quebrados, avisados pelo G1
@@ -301,17 +347,30 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   tem trava." Sem trava: depende de o orquestrador seguir a regra.
 - **Commit:** `86417c7` · `docs/gates.md`
 
+### I-23 · Comando de bash executado no zsh da ferramenta
+
+- **O que aconteceu:** os agentes de quase todas as tarefas escreveram comandos avulsos para bash, e o
+  shell da ferramenta é zsh. Tarefas 02, 04, 05 e 11: glob sem aspas (`grep --include=*.ts`) abortou
+  com "no matches found", e a saída vazia pareceu "limpo"; `for g in $PGS` não dividiu palavras;
+  `PIPESTATUS` não existe. Tarefa 18: uma string de variáveis `$E` usada como prefixo de comando não
+  foi dividida (127, nada rodou, e a cópia de teste ficou no ar até a rodada seguinte), e outro
+  `grep --include=*.ts` sem aspas abortou. Tarefa 21: o código de saída ficou mascarado por `| tail`.
+  Tarefa 22: `grep --include=*.sh` sem aspas. Os scripts do harness são bash e não sofrem disso; o erro
+  está nos comandos do agente. Percebido pela saída de cada comando (vazia, 127 ou código errado).
+- **Mudança no harness:** `AGENTS.md`, seção "Ambiente da cópia": aviso de 2 linhas de que o shell
+  pode ser zsh, glob vai entre aspas, e laço, `PIPESTATUS` e divisão de palavras vão dentro de
+  `bash -c '...'`, com o `echo codigo=$?` dentro dele. Só aviso: nada impede o agente de rodar um
+  comando de bash no zsh; depende de ele ler o `AGENTS.md`.
+- **Commit:** `c81de9e` · `AGENTS.md`
+
 ## Erros observados sem mudança no harness
 
 Material para a reavaliação do dono; nenhum destes tem mudança no harness que impeça a repetição.
 
-- **Shell da ferramenta é zsh** (tarefas 02, 04, 05 e 11): glob sem aspas (`grep --include=*.ts`)
-  aborta com "no matches found", e a saída vazia pareceu "limpo"; `for g in $PGS` não divide palavras;
-  `PIPESTATUS` não existe. Os scripts do harness são bash e não sofrem disso, mas nem o `AGENTS.md` nem
-  `docs/ambiente.md` avisam o agente. Faltaria: um aviso no `AGENTS.md` (ver
-  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, "O shell da ferramenta do agente pode ser zsh"). A tarefa 18 tropeçou de novo: uma
-  string de variáveis `$E` usada como prefixo de comando não foi dividida (127, nada rodou, e a cópia de
-  teste ficou no ar até a rodada seguinte), e um `grep --include=*.ts` sem aspas abortou.
+- **Spec pedindo o próprio hash no mesmo commit** (orquestrador, spec 17): a primeira redação mandava
+  o incidente citar "o hash do commit desta mudança" no mesmo commit da mudança, o que é impossível (um
+  commit não cita o próprio hash). Pego pela revisão das specs e corrigido para dois commits.
+  Faltaria: nada automático; a R7 agora barraria um hash inventado.
 - **`node` sem versão fora da cópia na validação** (tarefa 18): os ouvintes `node -e` que ocupariam as
   portas 4000 e 5173 foram lançados numa pasta sem `.tool-versions`; o asdf recusou ("No version is set
   for command node") e a primeira rodada do teste de porta ocupada não testou nada. Percebido pela saída

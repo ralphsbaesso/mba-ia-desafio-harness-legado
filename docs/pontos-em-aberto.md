@@ -39,12 +39,7 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    `process.loadEnvFile('.env')` e usa `DATABASE_URL_TEST`); nenhum gate nem script. Remover o suporte
    exige mexer nos dois e em `api/.env.example`. · **Decisão esperada:** manter o suporte a
    `api/.env`, ou removê-lo.
-7. **O shell da ferramenta do agente pode ser zsh**, e quatro agentes tropeçaram nisso (glob sem aspas
-   que aborta, `for` sem divisão de palavras, `PIPESTATUS`; ver [incidentes.md](incidentes.md#erros-observados-sem-mudança-no-harness)).
-   · Os scripts são bash e não sofrem; o erro está nos comandos avulsos do agente, e nenhum documento
-   avisa. · **Decisão esperada:** acrescentar um aviso ao `AGENTS.md` (glob entre aspas, ou `bash -c`
-   para comando de shell), ou aceitar.
-8. **`api/.env.example` sem valores por cópia (tarefa 17).** Mantido (o item "`api/.env` opcional só preenche variável ausente"
+7. **`api/.env.example` sem valores por cópia (tarefa 17).** Mantido (o item "`api/.env` opcional só preenche variável ausente"
    segue em aberto), mas
    reescrito: só para uso manual fora da subida, aponta o `ambiente.mjs executar` (de
    `scripts/lib/ambiente.mjs`) como caminho sem arquivo e deixa vazias as variáveis que mudam por cópia (`DATABASE_URL`,
