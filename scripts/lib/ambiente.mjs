@@ -86,7 +86,7 @@ export function lerAmbiente(arquivo) {
 
 const USO = `uso: node scripts/lib/ambiente.mjs <subcomando> [--dir <pasta>]
   gerar --porta-api N --porta-web N --porta-db N   grava <raiz>/.balcao/env completo e imprime o caminho
-  obter <CHAVE>                                    imprime o valor
+  obter <CHAVE>                                    imprime o valor (depois da primeira subida)
   executar -- <comando> [args...]                  roda o comando com as variáveis do arquivo
 A cópia é a que contém o diretório atual, ou --dir.
 Saída: 0 ok; 1 (obter) chave ausente ou arquivo ainda não gerado; 2 erro (uso inválido,
@@ -120,8 +120,12 @@ function principal(args) {
   }
   if (sub === 'obter') {
     if (!resto[0]) throw new ErroDeUso('falta a CHAVE')
-    // Arquivo ausente é a primeira subida da cópia: responde como chave ausente.
-    if (!fs.existsSync(arquivo)) return 1
+    // Arquivo ausente é a primeira subida da cópia: responde como chave ausente (a subida chama com
+    // o stderr silenciado); quem chama à mão fica sabendo por quê.
+    if (!fs.existsSync(arquivo)) {
+      console.error('esta cópia ainda não tem ambiente: rode ./scripts/up.sh')
+      return 1
+    }
     const vars = lerAmbiente(arquivo)
     if (!Object.hasOwn(vars, resto[0])) return 1
     console.log(vars[resto[0]])

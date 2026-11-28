@@ -472,10 +472,10 @@ ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versi
 
 - **Invariante:** todo `AGENTS.md` do repositório (o da raiz, obrigatório, e qualquer outro em
   subpasta) tem no máximo 60 linhas e só cita caminho e script npm que existem.
-- **Motivação:** a documentação para agentes do legado mentia: o `CLAUDE.md` manda rodar
-  `npm run migrate` (não existe esse script), põe os testes em `api/tests/` (a pasta é `api/test/`) e
-  descreve pastas que não existem (`api/src/controllers/`, `web/src/store/`). O índice só vale se
-  continuar curto e verdadeiro.
+- **Motivação:** a documentação para agentes do legado mentia: o `CLAUDE.md` legado mandava rodar
+  `npm run migrate` (não existe esse script), punha os testes em `api/tests/` (a pasta é `api/test/`) e
+  descrevia pastas que não existem (`api/src/controllers/`, `web/src/store/`); a lista completa está em
+  [auditoria-claude-md.md](auditoria-claude-md.md). O índice só vale se continuar curto e verdadeiro.
 - **Ferramenta:** verificador Node `scripts/gates/agents-md.mjs` (verificador e coletor). A lista de
   exclusões fica nele, com o motivo de cada item.
 - **Quais arquivos:** os de nome exato `AGENTS.md` listados por

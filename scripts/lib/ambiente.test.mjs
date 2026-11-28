@@ -54,10 +54,15 @@ test('arquivo gerado num caminho com espaço e caracteres especiais é relido ig
 
 test('obter: chave ausente e arquivo ainda não gerado dão 1; arquivo corrompido dá 2', (t) => {
   const raiz = copiaTemporaria(t, 'copia')
-  assert.equal(cli(raiz, 'obter', 'PORT').status, 1)
+  const semAmbiente = cli(raiz, 'obter', 'PORT')
+  assert.equal(semAmbiente.status, 1)
+  assert.equal(semAmbiente.stdout, '')
+  assert.match(semAmbiente.stderr, /esta cópia ainda não tem ambiente: rode \.\/scripts\/up\.sh/)
   escreverAmbiente(path.join(raiz, '.balcao', 'env'), { PORT: '4000' })
   assert.equal(cli(raiz, 'obter', 'PORT').status, 0)
-  assert.equal(cli(raiz, 'obter', 'WEB_PORT').status, 1)
+  const semChave = cli(raiz, 'obter', 'WEB_PORT')
+  assert.equal(semChave.status, 1)
+  assert.equal(semChave.stderr, '')
   fs.writeFileSync(path.join(raiz, '.balcao', 'env'), 'PORT=4000 sem aspas\n')
   assert.equal(cli(raiz, 'obter', 'PORT').status, 2)
 })

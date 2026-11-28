@@ -2,51 +2,40 @@
 
 Só o que depende de uma decisão do dono do repositório. Cada item: o que é · por que ficou em aberto ·
 **decisão esperada**. Decisões e limites dos gates já implementados estão em [gates.md](gates.md); as
-do ambiente, nos comentários de `scripts/up.sh`, `scripts/down.sh`, `scripts/lib/` e
-`api/src/config/env.ts`.
+do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`, `scripts/down.sh`,
+`scripts/lib/` e `api/src/config/env.ts`; as do código, em [arquitetura.md](arquitetura.md).
 
 ## Ambiente
 
 1. **`.balcao/` apagada com a cópia no ar deixa API, worker e front órfãos.** O `down.sh` remove o
-   container e diz como achá-los (`ps -o pid,pgid,args -u "$USER" | grep -F "<raiz da cópia>"`), mas
-   não os encerra, e o volume do banco fica (sem `--purge`). · Sem o registro não há como conferir
-   quem é da cópia, e a spec 05 proíbe procurar processo por nome ou porta. · **Decisão esperada:**
-   aceitar a limitação, ou guardar o registro dos processos fora de `.balcao/`.
-2. **Sem `.balcao/`, a derrubada não pega a trava.** Uma subida que comece no mesmo instante corre com
-   a remoção do container; dois `down.sh --purge` cruzados deixam uma `.balcao/` vazia. · Pegar a
-   trava criaria a pasta que o usuário apagou. Repetir o comando resolve. · **Decisão esperada:**
-   aceitar.
-3. **Processo sem registro se um sinal chegar entre o `spawn` e a gravação do registro** (milissegundos,
-   em `scripts/lib/processo.mjs iniciar`). · Fechar a janela pede mudar o lançador. · **Decisão
-   esperada:** aceitar, ou fazer o lançador ignorar SIGINT até gravar.
-4. **Processo zumbi conta como grupo vivo.** Sem init que recolha órfãos (container sem `--init`), o
-   encerramento esgota o prazo, manda SIGKILL e falha. · Só acontece fora do uso normal (máquina com
-   init). · **Decisão esperada:** aceitar, ou tratar zumbi como morto.
-5. **Seed com o admin apagado e as outras contas mantidas** esbarra na unicidade; a subida falha e
+   container e diz como achá-los (`ps -o pid,pgid,args -u "$USER" | grep -F "<raiz da cópia>/"`, com a
+   barra final para não pegar uma pasta de nome parecido), mas não os encerra, e o volume do banco
+   fica (sem `--purge`). · Sem o registro não há como conferir quem é da cópia, e a spec 05 proíbe
+   procurar processo por nome ou porta. · **Decisão esperada:** aceitar a limitação, ou guardar o
+   registro dos processos fora de `.balcao/`.
+2. **Janelas de corrida e processo zumbi, aceitos por enquanto.** (a) Sem `.balcao/`, a derrubada não
+   pega a trava (pegá-la criaria a pasta apagada): uma subida simultânea corre com a remoção do
+   container, e dois `down.sh --purge` cruzados deixam uma `.balcao/` vazia; repetir resolve. (b) Um
+   sinal entre o `spawn` e a gravação do registro (milissegundos, em `scripts/lib/processo.mjs
+   iniciar`) deixa um processo sem registro. (c) Sem init que recolha órfãos (container sem
+   `--init`), um zumbi conta como grupo vivo e o encerramento falha após o SIGKILL. · Raros ou fora do
+   uso normal. · **Decisão esperada:** aceitar, ou fechar (b) fazendo o lançador ignorar SIGINT até
+   gravar e (c) tratando zumbi como morto.
+3. **Seed com o admin apagado e as outras contas mantidas** esbarra na unicidade; a subida falha e
    sugere `./scripts/down.sh --purge`. · "Seed já aplicada" é definida pela existência do admin. ·
    **Decisão esperada:** aceitar, ou tornar a seed idempotente por conta.
-6. **`JWT_SECRET=dev-secret` é igual em todas as cópias:** um token de uma cópia vale na outra. ·
+4. **`JWT_SECRET=dev-secret` é igual em todas as cópias:** um token de uma cópia vale na outra. ·
    Basta para desenvolvimento e mantém o padrão do legado. · **Decisão esperada:** aceitar, ou gerar
    um segredo por cópia na subida.
-7. **Bordas da config mantidas como no legado:** `TRIAGE_INTERVAL_MS=0` (laço contínuo) e acima de
+5. **Bordas da config mantidas como no legado:** `TRIAGE_INTERVAL_MS=0` (laço contínuo) e acima de
    2^31-1 (vira 1 ms) são aceitos; `WEB_ORIGIN` com `*` misturado a outras origens passa, mas o `*`
    não libera nada na lista. · Limitar mudaria o que o legado aceitava. · **Decisão esperada:**
-   limitar a faixa e rejeitar `*` misturado, ou manter.
-8. **Bordas da config que mudaram de propósito** (o legado quebrava de forma pior): valor vazio ou só
-   de espaços conta como ausente e usa o padrão (inclusive `JWT_SECRET="  "`, que vira `dev-secret`);
-   `PORT` e `TRIAGE_INTERVAL_MS` não numéricos falham na subida dizendo o valor; `UPLOAD_DIR` relativo
-   é resolvido a partir do diretório do processo; cada item de `WEB_ORIGIN` tem de ser uma origem
-   exata; só o valor exato `openai` em `AI_MODE` liga a OpenAI. · São mudanças de comportamento na
-   leitura do ambiente, não na API. · **Decisão esperada:** confirmar, ou reverter alguma.
-9. **`api/.env` opcional só preenche variável ausente.** A subida exporta todas as variáveis da cópia;
+   limitar a faixa e rejeitar `*` misturado, ou manter. (As bordas que mudaram de propósito estão em
+   [ambiente.md](ambiente.md#variáveis-de-ambiente), "Regras da leitura".)
+6. **`api/.env` opcional só preenche variável ausente.** A subida exporta todas as variáveis da cópia;
    quem lançar um processo por outro caminho e esquecer uma herda o valor de um `api/.env` antigo. ·
    O arquivo foi mantido para uso manual, como no legado. · **Decisão esperada:** manter o suporte a
    `api/.env`, ou removê-lo.
-10. **O README legado e o `api/.env.example` ainda descrevem o passo a passo antigo** (`localhost:5432`,
-    três terminais). · O README é de outra tarefa. · **Decisão esperada:** nenhuma; corrigir na
-    tarefa 17 (README), que também precisa trazer o aviso da spec 11 (item 5a): `core.hooksPath`
-    substitui `.git/hooks` em todas as worktrees, e desfaz-se com `git config --unset core.hooksPath`
-    (hoje o aviso está em `docs/gates.md`, seção "Hook de pre-commit").
 
 ## Gates
 
@@ -60,8 +49,13 @@ do ambiente, nos comentários de `scripts/up.sh`, `scripts/down.sh`, `scripts/li
    **Decisão esperada:** manter as duas passadas, ou trocar o `moduleResolution`.
 3. **Erro de borda em rota:** sem `HttpError`, uma rota sinaliza erro lançando `DomainError`; um
    `res.status(>= 400)` solto faria o formato `{error, message}` divergir. · Nenhuma rota faz isso
-   hoje, e não há regra. · **Decisão esperada:** criar uma regra própria, ou só documentar na
-   arquitetura.
+   hoje, e não há regra; a convenção está documentada em [arquitetura.md](arquitetura.md). ·
+   **Decisão esperada:** criar uma regra própria, ou ficar só com a documentação.
+
+## Acréscimos à API
+
+Rotas, campos ou códigos de erro novos (o que existe não muda; a caixa-preta não cobre o que foi
+acrescentado). Cada item: o que foi acrescentado · por quê · como foi testado. Nenhum até agora.
 
 ## Correção do legado e suspeitas de bug
 
@@ -87,33 +81,3 @@ esperada** é corrigir (aceitando mudar a resposta, com teste novo) ou aceitar.
 8. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
    `'cliente'` da sugestão só é coberto por teste unitário (apagar o cliente viola a chave
    estrangeira). · Decisão: aceitar, ou testar com uma chave real.
-
-## Material para `docs/arquitetura.md`
-
-Este arquivo ainda não existe: ele vai ser criado na próxima etapa da documentação (tarefa 15). Aqui
-fica o que ele precisa contar, sobre a correção do legado, já implementado.
-
-- **Erros:** um padrão só, `DomainError(code, message)` em `api/src/domain/errors.ts`, com `code` na
-  união `DomainErrorCode` (inclusive `unauthorized` e `forbidden`); o mapa código → status em
-  `api/src/http/errors.ts` é `Record<DomainErrorCode, number>`, então código novo sem status não
-  compila. `HttpError` não existe mais; os erros de protocolo (JSON inválido, Multer, 401 de token,
-  403 de papel, 404 de rota) são respostas diretas. O `errorHandler` recebe `Error & { type?: string }`.
-- **Composição:** `api/src/composition.ts` monta cliente Prisma, repositórios e serviços
-  (`createApiServices`, `createTriageService`); cada processo cria o seu cliente por
-  `createPrismaClient` (log `warn`+`error` em development, `error` fora; o do worker sem opção, como
-  era). A configuração de IA é montada num ponto só (`aiSettings`). `createApp(deps)` recebe serviços,
-  `webOrigins` e `jwtSecret`; cada rota é `createXRoutes(deps)`; `createAuth(jwtSecret)` devolve
-  `requireAuth` e `signToken`. A R5 vigia essa fronteira.
-- **Serviços:** a validação de register/login mora no `AuthService` (recebe `unknown`, mesma ordem e
-  mensagens); a sugestão recusa cliente com `forbidden` antes de buscar o chamado e chama o gerador
-  injetado (um só prompt, o da integração; o valor devolvido pode ser `null`); anexo: tipo
-  `UploadedFile` adaptado por `toUploadedFile` na rota, ordem 404 → 422 → 413 → 415; estatísticas com
-  os três `groupBy` em paralelo; saúde por `HealthRepository`; o worker roda `TriageService.runOnce()`
-  em lotes de 10 com o classificador injetado; `formatTicketRef` em `domain/ticket.ts` (desfez o
-  ciclo); `TicketService.getDetails` lança `Error` se o chamado sumir entre a checagem e a leitura.
-- **Tipos:** `req.user` por augmentation em `api/src/http/express.d.ts` (`user: CurrentUser`, não
-  opcional, lido só atrás de `requireAuth`); no front, `errorMessage(err)` em `web/src/api/client.ts`
-  devolve `err.message` ou `''`.
-- **Testes de integração** (`api/test/integration/helpers.ts`) montam o próprio cliente e os
-  repositórios (os singletons saíram).
-- **Erro de borda em rota:** veja o item 3 de Gates.

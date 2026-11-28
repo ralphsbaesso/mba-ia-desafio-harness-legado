@@ -243,7 +243,8 @@ else
   # Limitação conhecida: sem o registro não há como conferir quem é da cópia, e a busca por nome
   # ou porta é proibida (spec 05, req. 7). Só orienta a conferência manual.
   info "    (se .balcao/ foi apagada com a cópia no ar, API, worker e front ficaram sem registro e"
-  info "     não são alcançados; confira com: ps -o pid,pgid,args -u \"\$USER\" | grep -F \"$RAIZ\")"
+  info "     não são alcançados; confira com: ps -o pid,pgid,args -u \"\$USER\" | grep -F \"$RAIZ/\""
+  info "     a barra final evita pegar pastas de nome parecido; confira cada linha antes de encerrar)"
 fi
 
 # ---------------------------------------------------------------------------------------------

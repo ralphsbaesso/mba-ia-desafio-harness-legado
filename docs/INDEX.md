@@ -22,13 +22,18 @@
 | [specs/14-readme.md](specs/14-readme.md) | README para humanos |
 | [specs/15-validacao-final.md](specs/15-validacao-final.md) | Fluxo do avaliador de ponta a ponta |
 
-## Outros documentos
+## Documentos de trabalho
 
 | Documento | Assunto |
 |---|---|
-| [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
-| [gates.md](gates.md) | Regras G1 a G10 e R1 a R5: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída |
+| [ambiente.md](ambiente.md) | Subida e derrubada, isolamento por cópia, `.balcao/`, variáveis de ambiente, duas cópias, caixa-preta e testes, solução de problemas |
+| [arquitetura.md](arquitetura.md) | Camadas da API e do front, sentido das dependências, onde entra cada tipo de código novo, erros de domínio → HTTP, worker, decisões |
+| [gates.md](gates.md) | Regras G1 a G10 e R1 a R5: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
 | [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências, limites conhecidos e suspeitas para o dono do repositório reavaliar |
+| [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
+| [auditoria-claude-md.md](auditoria-claude-md.md) | Cada afirmação do `CLAUDE.md` legado conferida contra o repositório: o que era verdade, o que mentia e para onde foi |
+
+A porta de entrada para agentes é o [`AGENTS.md`](../AGENTS.md) da raiz, que aponta para cá.
 
 ## Ordem de execução
 
@@ -36,4 +41,25 @@ As specs são numeradas por assunto. A execução segue: 01 → 02 → 03 → 04
 
 ## Tarefas
 
-As tarefas derivadas das specs ficam em `tasks/todo/` enquanto pendentes e vão para `tasks/done/` quando concluídas.
+Derivadas das specs, executadas pelo protocolo [tasks/PROTOCOLO.md](tasks/PROTOCOLO.md). Cada uma fica em `tasks/todo/` enquanto pendente e vai para `tasks/done/` quando concluída (por isso não há link para o arquivo).
+
+| Tarefa | Assunto |
+|---|---|
+| 01 linha de base | Subir o legado pelo README e registrar a caixa-preta |
+| 02 configuração centralizada | Ambiente lido só na config |
+| 03 isolamento por cópia | Identidade, portas, banco e anexos por cópia |
+| 04 subida | `scripts/up.sh` e seed idempotente |
+| 05 derrubada | `scripts/down.sh` |
+| 06 gates orquestrador | `scripts/gates.sh` e G1 a G3 |
+| 07 gates arquitetura | G4 a G9 |
+| 08 gates código morto | G10 |
+| 09 correção: erros de domínio | `DomainError` único e mapa de status |
+| 10 correção: composição | Composição fora de `http/`, rotas como fábricas |
+| 11 correção: IA e ciclo | Integração injetada, ciclo desfeito |
+| 12 correção: tipos, lint e código morto | Fim do `any` e do código sem uso |
+| 13 regras próprias | R1 a R5 e exemplos de violação |
+| 14 hook de pre-commit | Tipos e lint antes de cada commit |
+| 15 documentação para agentes | `AGENTS.md`, `CLAUDE.md`, `ambiente.md`, `arquitetura.md`, auditoria |
+| 16 registro de incidentes | Erros dos agentes e as mudanças no harness |
+| 17 README | README para humanos |
+| 18 validação final | Fluxo do avaliador de ponta a ponta |
