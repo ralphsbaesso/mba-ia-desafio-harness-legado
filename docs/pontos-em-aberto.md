@@ -170,9 +170,12 @@ esperada** é corrigir (aceitando mudar a resposta, com teste novo) ou aceitar.
    received undefined"; multer: "Unexpected file field"). · Traduzir muda o corpo da resposta.
 4. **Em `/api/stats`, `untriaged` soma os pendentes e os de triagem `failed`.** · Separar muda o corpo
    da resposta.
-5. **Os tipos do contrato HTTP no front** (`web/src/api/tickets.ts`) podem divergir da API, e nenhum
-   teste de contrato pega isso. · Exigiria tipos compartilhados (G8 proíbe importar de `api/`) ou um
-   teste de contrato. · Decisão: aceitar o risco ou criar o teste.
-6. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
+5. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
    `'cliente'` da sugestão só é coberto por teste unitário (apagar o cliente viola a chave
    estrangeira). · Decisão: aceitar, ou testar com uma chave real.
+6. **Tipos fracos no front escapam do teste de contrato.** `Stats.byStatus`, `byCategory` e
+   `byPriority` (`web/src/api/stats.ts`) são `Record<string, number>`, e `Reply.author.role`
+   (`web/src/api/tickets.ts`) é `string`: o [teste de contrato do
+   front](ambiente.md#teste-de-contrato-do-front) só confere o tipo dos valores e aceita qualquer
+   papel. · Apertá-los (chaves conhecidas, união de literais como em `User.role`) é mudança de tipo
+   no front, fora do escopo da tarefa 24. · Decisão: aceitar, ou apertar os tipos.

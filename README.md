@@ -129,6 +129,9 @@ cd blackbox && npm ci && API_URL=<API> npm test
 Sempre passe `API_URL`: sem ela, a suíte usa um endereço padrão que pode ser de outra cópia. Resultado
 esperado: 8 arquivos e 51 testes passando, contra qualquer uma das cópias.
 
+Os tipos do front (`web/src/api/`) se conferem com as respostas da API, também com a cópia no ar, por
+`API_URL=<API> node scripts/contrato-front/contrato-front.mjs` ([detalhes](docs/ambiente.md#teste-de-contrato-do-front)).
+
 Mais sobre o ambiente (o que fica em `.balcao/`, variáveis, testes de integração, problemas comuns):
 [docs/ambiente.md](docs/ambiente.md). Porta ocupada não é problema: a subida escolhe outra e diz qual;
 nunca encerre o processo que está nela, ele pode ser de outra cópia.

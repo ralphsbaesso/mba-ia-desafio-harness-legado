@@ -228,8 +228,9 @@ token: um papel mudado no banco só vale no próximo login. Teste pelo app:
 - Não há axios nem biblioteca de estado: `apiFetch` põe o token, e um 401 com token limpa o
   `localStorage`. `errorMessage(err)` (`web/src/api/client.ts`) devolve `err.message` ou `''`.
 - **Tipos do contrato:** `web/src/api/tickets.ts`, `web/src/api/auth.ts` e `web/src/api/stats.ts` têm cópia própria dos tipos
-  (datas como string). G8 proíbe importar de `api/`, então a deriva é um risco aceito e registrado em
-  [pontos-em-aberto.md](pontos-em-aberto.md): mudou um tipo na API, mude o do front à mão.
+  (datas como string). G8 proíbe importar de `api/`: mudou um tipo na API, mude o do front à mão. A
+  deriva é pega pelo [teste de contrato do front](ambiente.md#teste-de-contrato-do-front), com a
+  cópia no ar (não roda nos gates).
 
 ## Testes
 
@@ -238,7 +239,8 @@ token: um papel mudado no banco só vale no próximo login. Teste pelo app:
 | `api/src/**/*.test.ts` (ao lado do código) | Unitários, sem banco | `cd api && npm test`; também no gate G3 |
 | `api/test/integration/` | Repositórios contra um banco de teste | [ambiente.md](ambiente.md#testes-de-integração) |
 | `blackbox/` | Contrato HTTP, contra a cópia no ar | [ambiente.md](ambiente.md#caixa-preta) |
-| `scripts/lib/*.test.mjs`, `scripts/gates/*.test.mjs` | Scripts de subida e gates | [ambiente.md](ambiente.md#testes-dos-scripts) |
+| `scripts/contrato-front/contrato-front.mjs` | Tipos de `web/src/api/` contra as respostas da API, com a cópia no ar | [ambiente.md](ambiente.md#teste-de-contrato-do-front) |
+| `scripts/lib/*.test.mjs`, `scripts/gates/*.test.mjs`, `scripts/contrato-front/*.test.mjs` | Scripts de subida, gates e teste de contrato do front | [ambiente.md](ambiente.md#testes-dos-scripts) |
 
 ## Decisões registradas
 

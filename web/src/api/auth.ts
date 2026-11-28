@@ -7,13 +7,15 @@ export type User = {
   role: 'customer' | 'agent' | 'admin'
 }
 
+export type LoginResponse = { token: string; user: User }
+
 export function getCurrentUser(): User | null {
   const raw = localStorage.getItem('user')
   return raw ? JSON.parse(raw) : null
 }
 
 export async function login(email: string, password: string) {
-  const data = await apiFetch<{ token: string; user: User }>('/auth/login', {
+  const data = await apiFetch<LoginResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   })

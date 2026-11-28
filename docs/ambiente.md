@@ -93,6 +93,7 @@ Ignorada pelo Git. Criada pela subida; os gates e `./scripts/violacao.sh` també
 | `.balcao/lock/` | Trava, só enquanto uma subida ou derrubada roda |
 | `.balcao/gates/` | Saída bruta de cada execução dos gates (`ultima` aponta para a mais recente) |
 | `.balcao/violacoes/` | Anotações de `./scripts/violacao.sh` (pastas que o `aplicar` criou) |
+| `.balcao/contrato-front-*/` | `.ts` e `tsconfig.json` gerados pelo [teste de contrato do front](#teste-de-contrato-do-front); só ficam quando ele falha |
 
 ## Variáveis de ambiente
 
@@ -116,7 +117,7 @@ manual, sem a subida), em `api/src/config/env.ts` (API), `web/src/config/index.t
 | `WEB_PORT` | Porta do front | `web/vite.config.ts` | sim, a escolhida para a cópia |
 | `WEB_HOST` | Endereço em que o front escuta (sem ela, o Vite usa `localhost`) | `web/vite.config.ts` | sim, `127.0.0.1` |
 | `VITE_API_URL` | Endereço da API para o front | `web/src/config/index.ts` | sim, a API da cópia |
-| `API_URL` | Endereço da API, para a caixa-preta e para consulta | `blackbox/` (se passada) | sim, igual a `VITE_API_URL` |
+| `API_URL` | Endereço da API, para a caixa-preta, o teste de contrato do front e consulta | `blackbox/` (se passada), `scripts/contrato-front/` (obrigatória) | sim, igual a `VITE_API_URL` |
 | `BALCAO_IDENTIDADE`, `BALCAO_RAIZ`, `BALCAO_ESTADO`, `BALCAO_PORTA_DB` | Informativas (identidade, raiz, `.balcao/`, porta do banco) | ninguém na aplicação | sim |
 
 No front, `import.meta.env` só é lido em `web/src/config/` (G5); `web/vite.config.ts` fica fora de
@@ -162,6 +163,40 @@ que pode ser de outra cópia: sempre passe. Estouro de tempo em `triage` ou `sta
 parado (veja `.balcao/logs/worker.log`), não regressão; falha é falha: investigue antes de rodar de
 novo. Teste a teste: `npm test -- --reporter=verbose`.
 
+## Teste de contrato do front
+
+Confere os tipos de `web/src/api/` com as respostas reais da API (spec
+[21](specs/21-teste-de-contrato-do-front.md)); como o script faz isso está no comentário do topo de
+`scripts/contrato-front/contrato-front.mjs`. Com a cópia no ar, a partir da raiz:
+
+```bash
+API_URL=<API> node scripts/contrato-front/contrato-front.mjs
+```
+
+`<API>` é a linha `API:` da subida (ou `$(node scripts/lib/ambiente.mjs obter API_URL)`).
+
+- **Só host local** (`localhost`, `127.0.0.1` ou `[::1]`): o script envia as senhas da seed e cria
+  dados; outro host é erro de uso, antes de qualquer requisição. Redirecionamento não é seguido.
+- **Saída:** 0 os tipos batem; 1 divergência, com o erro do `tsc` sob `DIVERGE <resposta> (<rota>) →
+  <tipo>` (o erro cita o campo: `Types of property 'title' are incompatible`, `Property 'url' is
+  missing`); 2 erro de uso, API fora do ar ou resposta inesperada (status, campo de que precisa,
+  listagem vazia).
+- **O que cria na cópia:** a cada execução, um chamado do cliente da seed (`Contrato do front
+  <data>`), uma resposta e um anexo `contrato-front.txt` (em `.balcao/uploads/`), como a caixa-preta.
+- **Arquivo gerado:** `.balcao/contrato-front-<aleatório>/` (`contrato.ts` e `tsconfig.json`), apagado
+  quando passa; quando falha, fica para leitura (apague à mão). O token do login não vai para ele.
+- **Limites:**
+  - campo a mais na resposta não é falha;
+  - só o que veio nesta execução é conferido: um `null` que nunca veio não prova o tipo não nulo, um
+    status que não apareceu não é testado, e array vazio não valida item (por isso a listagem e o
+    detalhe precisam vir com itens);
+  - tipos fracos quase não são conferidos: em `Stats`, `byStatus`, `byCategory` e `byPriority` são
+    `Record<string, number>` (só o tipo dos valores), e `Reply.author.role` é `string` (aceita
+    qualquer papel). Apertá-los está em [pontos-em-aberto.md](pontos-em-aberto.md);
+  - sugestão de resposta e cadastro ficam de fora;
+  - não roda nos gates, que não têm ambiente no ar: rode-o quando mudar um tipo em `web/src/api/` ou
+    uma resposta da API.
+
 ## Testes
 
 ### Unitários
@@ -188,10 +223,11 @@ a cada migration nova. O banco de teste some com `./scripts/down.sh --purge`.
 
 ### Testes dos scripts
 
-Subida, derrubada e gates têm testes próprios, sem ambiente no ar:
+Subida, derrubada, gates e o teste de contrato do front têm testes próprios, sem ambiente no ar
+(os do contrato usam o `tsc` de `web/node_modules`, instalado pela subida ou pelos gates):
 
 ```bash
-node --test scripts/lib/*.test.mjs scripts/gates/*.test.mjs
+node --test scripts/lib/*.test.mjs scripts/gates/*.test.mjs scripts/contrato-front/*.test.mjs
 ```
 
 ## Olhar os dados
