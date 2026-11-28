@@ -189,10 +189,14 @@ API_URL=<API> node scripts/contrato-front/contrato-front.mjs
   - campo a mais na resposta não é falha;
   - só o que veio nesta execução é conferido: um `null` que nunca veio não prova o tipo não nulo, um
     status que não apareceu não é testado, e array vazio não valida item (por isso a listagem e o
-    detalhe precisam vir com itens);
-  - tipos fracos quase não são conferidos: em `Stats`, `byStatus`, `byCategory` e `byPriority` são
-    `Record<string, number>` (só o tipo dos valores), e `Reply.author.role` é `string` (aceita
-    qualquer papel). Apertá-los está em [pontos-em-aberto.md](pontos-em-aberto.md);
+    detalhe precisam vir com itens); em `Reply.author.role`, só o papel de quem respondeu (o cliente)
+    é conferido: uma união sem `agent` ou `admin` passaria;
+  - os dicionários de `Stats` (`byStatus`, `byCategory`, `byPriority`, com chaves conhecidas: a API
+    devolve sempre todas, zeradas quando não há chamado, e categoria e prioridade nulas contam em
+    `untriaged`) são a exceção ao "campo a mais": chave que falta, valor que não é número e chave
+    desconhecida (um status novo) falham; esta sai como `chave desconhecida em '<campo>'`. Os
+    dicionários são uma lista no script (`DICIONARIOS`): um campo novo desse tipo, ou aninhado, só é
+    conferido assim depois de entrar nela; fora dela, chave a mais é campo a mais;
   - sugestão de resposta e cadastro ficam de fora;
   - não roda nos gates, que não têm ambiente no ar: rode-o quando mudar um tipo em `web/src/api/` ou
     uma resposta da API.

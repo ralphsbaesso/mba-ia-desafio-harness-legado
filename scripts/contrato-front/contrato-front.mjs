@@ -11,6 +11,10 @@
 //   literal direto acusaria campo a mais (checagem de propriedade excedente), e campo a mais na
 //   resposta não é falha (limite declarado na spec).
 // - o token do login vira um marcador antes de ir para o disco (o tipo `string` continua conferido).
+// - nos campos de DICIONARIOS (objetos cujas chaves são dados, como os status em `Stats.byStatus`),
+//   as chaves que vieram saem também numa lista atribuída a `keyof` do tipo do campo: chave fora
+//   das conhecidas (um status novo) falha, como um valor fora da união falharia em `Ticket.status`.
+//   Nos outros objetos, chave a mais continua sendo campo a mais, que não é falha.
 // Só aceita API local (localhost, 127.0.0.1, [::1]): envia as senhas da seed e cria dados.
 // Saída: 0 os tipos batem; 1 divergência (erro do tsc); 2 erro de uso, API fora do ar ou resposta
 // inesperada.
@@ -39,6 +43,11 @@ const ORIGEM_DOS_TIPOS = {
   TicketPage: 'tickets',
   TicketDetail: 'tickets',
   Stats: 'stats',
+}
+
+// Tipo do front → campos (de primeiro nível) cujas chaves são dados, não campos.
+const DICIONARIOS = {
+  Stats: ['byStatus', 'byCategory', 'byPriority'],
 }
 
 const HOSTS_LOCAIS = ['localhost', '127.0.0.1', '[::1]']
@@ -79,9 +88,10 @@ export function literal(valor, recuo = '', onde = 'resposta') {
   throw new Error(`valor sem forma JSON em ${onde}: ${typeof valor}`)
 }
 
-// `conferencias`: [{ nome, rota, tipo, resposta }]; `importarDe(tipo)`: especificador do módulo que
+// `conferencias`: [{ nome, rota, tipo, resposta, dicionarios? }] (`dicionarios`: campos cujas chaves
+// são conferidas contra `keyof` do tipo do campo); `importarDe(tipo)`: especificador do módulo que
 // exporta o tipo, relativo ao arquivo gerado. Devolve o texto e, por conferência, as linhas
-// (1-based, inclusivas) do seu bloco, para a leitura do resultado.
+// (1-based, inclusivas) do seu bloco e a linha de cada lista de chaves, para a leitura do resultado.
 export function gerarArquivo(conferencias, importarDe) {
   const porModulo = new Map()
   for (const { tipo } of conferencias) {
@@ -100,7 +110,16 @@ export function gerarArquivo(conferencias, importarDe) {
     linhas.push(`// ${c.nome}: ${c.rota} → ${c.tipo}`)
     linhas.push(...`const resposta${i} = ${literal(c.resposta, '', `${c.nome} (${c.rota})`)}`.split('\n'))
     linhas.push(`export const conferencia${i}: ${c.tipo} = resposta${i}`)
-    blocos.push({ nome: c.nome, rota: c.rota, tipo: c.tipo, inicio, fim: linhas.length })
+    const chaves = []
+    for (const campo of c.dicionarios ?? []) {
+      const valor = c.resposta?.[campo]
+      // Campo ausente ou que não é objeto: a atribuição acima já acusa; não há chave a conferir.
+      if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) continue
+      const lista = Object.keys(valor).map((k) => `${JSON.stringify(k)} as const`).join(', ')
+      linhas.push(`export const conferencia${i}_chaves${chaves.length}: (keyof NonNullable<${c.tipo}[${JSON.stringify(campo)}]>)[] = [${lista}]`)
+      chaves.push({ linha: linhas.length, campo })
+    }
+    blocos.push({ nome: c.nome, rota: c.rota, tipo: c.tipo, inicio, fim: linhas.length, chaves })
   })
   return { texto: `${linhas.join('\n')}\n`, blocos }
 }
@@ -124,7 +143,10 @@ export function lerResultado(saida, arquivoGerado, blocos) {
   for (const erro of erros) {
     const doGerado = erro.arquivo !== null && path.basename(erro.arquivo) === nomeGerado
     const bloco = doGerado ? blocos.find((b) => erro.linha >= b.inicio && erro.linha <= b.fim) : undefined
-    if (bloco) divergencias.push({ ...bloco, erro: `${erro.codigo}: ${erro.texto.join('\n  ')}` })
+    // O tsc não nomeia o campo num erro da lista de chaves: o nome vem do bloco.
+    const chave = bloco?.chaves?.find((k) => k.linha === erro.linha)
+    const prefixo = chave ? `chave desconhecida em '${chave.campo}': ` : ''
+    if (bloco) divergencias.push({ ...bloco, erro: `${prefixo}${erro.codigo}: ${erro.texto.join('\n  ')}` })
     else outros.push(erro.arquivo ? `${erro.arquivo}(${erro.linha}): ${erro.codigo}: ${erro.texto.join('\n  ')}` : erro.texto.join('\n  '))
   }
   return { divergencias, outros }
@@ -250,7 +272,8 @@ export async function coletarRespostas(apiUrl) {
   if (saude.status !== 200) throw new ErroDeAmbiente(`GET /api/health respondeu ${saude.status}: a cópia está no ar?`)
 
   const conferencias = []
-  const anotar = (nome, metodo, rota, tipo, resposta) => conferencias.push({ nome, rota: `${metodo} ${rota}`, tipo, resposta })
+  const anotar = (nome, metodo, rota, tipo, resposta) =>
+    conferencias.push({ nome, rota: `${metodo} ${rota}`, tipo, resposta, dicionarios: DICIONARIOS[tipo] ?? [] })
 
   const login = await esperar(apiUrl, 'POST', '/api/auth/login', 200, { json: CONTAS.cliente })
   const token = exigirCampo(login, 'token', 'POST', '/api/auth/login')

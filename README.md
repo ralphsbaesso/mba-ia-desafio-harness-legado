@@ -287,7 +287,7 @@ Guiadas pela saída dos gates, sem afrouxar regra nem mudar a API (caixa-preta 5
 - **`docs/`** guarda o detalhe, com um índice: [docs/ambiente.md](docs/ambiente.md) (subida, isolamento,
   variáveis, problemas comuns), [docs/arquitetura.md](docs/arquitetura.md) (camadas e onde entra cada
   tipo de código novo), [docs/gates.md](docs/gates.md) (cada regra), specs e tarefas que guiaram o
-  trabalho, [docs/pontos-em-aberto.md](docs/pontos-em-aberto.md) (limites aceitos e decisões pendentes) e
+  trabalho, [docs/pontos-em-aberto.md](docs/pontos-em-aberto.md) (limites aceitos e mudanças na API; hoje sem decisão pendente) e
   [docs/linha-de-base.md](docs/linha-de-base.md) (o legado medido antes de qualquer mudança).
 
 ## Registro de incidentes

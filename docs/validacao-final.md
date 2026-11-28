@@ -44,7 +44,7 @@ os passos do fluxo de novo: ver [Revalidação depois dos ajustes](#revalidaçã
 | 3 | Chamado triado como Financeiro / Urgente; anexo só na `copia-a`; isolamento e triagem na `copia-b` | `dd253fd` | passou ([por HTTP, sem navegador](pontos-em-aberto.md#limites-aceitos)) |
 | 4 | Caixa-preta do repositório base contra as duas cópias | `dd253fd` | passou |
 | 5 | Gates, `kit-gates` com código 0, 22 violações à mão (G1 a G10) barradas | `dd253fd` e `1a5e60d` | passou |
-| 6 | Exemplos R1 a R5 fazem os gates falharem | `dd253fd` | passou |
+| 6 | Exemplos R1 a R5 fazem os gates falharem (R6 e R7 entraram depois; a [revalidação](#revalidação-depois-dos-ajustes) cobre R1 a R7) | `dd253fd` | passou |
 | 7 | Hook bloqueia erro de tipo e variável sem uso | `dd253fd` (`copia-a` e `copia-b`); `1a5e60d` (sem identidade, com o aviso) | passou |
 | 8 | Nenhuma supressão; nenhuma exclusão de `api/src` ou `web/src` nas configs | `dd253fd` | passou |
 | 9 | Derrubar a `copia-b` não afeta a `copia-a`; a `copia-b` volta; as duas derrubadas | `dd253fd` | passou |
@@ -52,7 +52,7 @@ os passos do fluxo de novo: ver [Revalidação depois dos ajustes](#revalidaçã
 | 11 | `ls -d` das pastas e entradas fixas | `dd253fd` | passou |
 | 3a | Hash de cada incidente com `git cat-file -e` e `git show --stat` no clone | `dd253fd` e `1a5e60d` | passou |
 | 3b | `git status --porcelain` vazio depois da subida, dos gates e da derrubada | `dd253fd` e `1a5e60d` | passou |
-| 5a | Publicação: o que falta enviar ao fork | repositório principal | registrado; envio feito depois, ver [Conferência a partir do fork](#conferência-a-partir-do-fork) |
+| 5a | Publicação: o que faltava enviar ao fork | repositório principal | registrado; envio feito depois, ver [Conferência a partir do fork](#conferência-a-partir-do-fork) |
 | extra | Subida com 4000 e 5173 ocupadas por outro processo | `1a5e60d` | passou |
 
 ## Passo a passo
@@ -302,7 +302,7 @@ depois do `--purge`.
 - **Comandos (no repositório principal, em 2026-11-28, antes do commit desta tarefa):**
   `git status --short --branch` → `## main...origin/main [à frente N]`, sem pendência de commit além
   dos arquivos desta tarefa; `git log origin/main..HEAD --oneline` → todos os commits do harness, de
-  `0282d08` a `1a5e60d`; `git ls-remote origin main` → `e515681`, o commit inicial do repositório base.
+  `2b4cda1` a `1a5e60d`; `git ls-remote origin main` → `e515681`, o commit inicial do repositório base.
 - **Leitura, na época:** o fork público não tinha nada deste trabalho. A validação não fez
   `git push`: o envio era decisão do dono.
 - **Depois:** o dono autorizou o envio ([spec 22](specs/22-revalidacao-e-publicacao.md), requisito 3),
@@ -556,7 +556,7 @@ Pedida pela [spec 22](specs/22-revalidacao-e-publicacao.md), requisitos 4 e 5, d
 
 - **Clone:** `git clone https://github.com/ralphsbaesso/mba-ia-desafio-harness-legado.git copia` numa
   pasta temporária vazia (`<fork>`); `git rev-parse --short HEAD` → `1e5a943`. Identidade do Git
-  configurada no clone (`git config user.name` e `user.email`), como o aviso da subida manda.
+  configurada no clone (`git config user.name` e `user.email`), como o aviso da subida manda. Os commits enviados depois de `1e5a943` (o que registra esta conferência e o das decisões finais do dono) não foram conferidos de novo a partir do fork: mexem em documentos, nos tipos do front e no teste de contrato, e passaram pelos gates no repositório local.
 - **Marcadores:** `<fork>` é a pasta temporária (já apagada); `<API>` = `http://localhost:4000`, a
   linha `API:` da subida.
 

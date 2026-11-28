@@ -635,8 +635,8 @@ commit; rode `./scripts/violacao.sh R7 desfazer` antes de commitar.
 - **Clone raso:** com `git rev-parse --is-shallow-repository` = `true`, o histórico não está todo na
   cópia: o passo (4) é pulado e sai o aviso "clone raso: registro de incidentes não conferido;
   `git fetch --unshallow` para conferir" (bloco `==> avisos`), sem violação. Os passos (1) a (3)
-  continuam valendo. A escolha de avisar em vez de reprovar está em
-  [pontos-em-aberto.md](pontos-em-aberto.md) para o dono.
+  continuam valendo. Avisar em vez de reprovar é
+  [limite aceito](pontos-em-aberto.md#limites-aceitos) pelo dono.
 - **Limite declarado:** a regra confere que o commit toca o arquivo citado, não que a mudança seja a
   descrita na entrada. Também fica de fora o texto das outras linhas da entrada (**O que aconteceu**,
   **Mudança no harness**) e a seção "Erros observados sem mudança no harness", que não tem `### I-NN`.

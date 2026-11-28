@@ -407,13 +407,13 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   está nos comandos do agente. Percebido pela saída de cada comando (vazia, 127 ou código errado).
 - **Mudança no harness:** `AGENTS.md`, seção "Ambiente da cópia": aviso de 2 linhas de que o shell
   pode ser zsh, glob vai entre aspas, e laço, `PIPESTATUS` e divisão de palavras vão dentro de
-  `bash -c '...'`, com o `echo codigo=$?` dentro dele. Só aviso: nada impede o agente de rodar um
+  `bash -c '...'`, com o `echo codigo=$?` dentro dele (texto reescrito depois, na I-30). Só aviso: nada impede o agente de rodar um
   comando de bash no zsh; depende de ele ler o `AGENTS.md`.
 - **Commit:** `c81de9e` · `AGENTS.md`
 
 ### I-30 · Código de saída medido depois de pipe, apesar do aviso da I-23
 
-- **O que aconteceu:** mesmo depois do aviso da I-23, os agentes de três tarefas seguidas (21, 23 e 24)
+- **O que aconteceu:** mesmo depois do aviso da I-23, os agentes de duas tarefas seguidas (23 e 24)
   mediram `$?` depois de um pipe (`./scripts/gates.sh | tail; echo $?`) e leram o código do `tail`.
   Todos perceberam e repetiram a medição; não há resultado errado registrado. O aviso da I-23 não falava
   de pipe: a prova de que ele não bastava.
@@ -443,7 +443,7 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   (portas padrão escolhidas e ouvintes sem resposta); refeito com `ASDF_NODEJS_VERSION`. Mesma classe do
   item seguinte.
 - **`node` do asdf fora da cópia** (tarefas 03 e 04): o shim falha (126) numa pasta sem
-  `.tool-versions`. A tarefa 04 repetiu o erro com a armadilha já documentada em `docs/pontos-em-aberto.md`
+  `.tool-versions`. A tarefa 04 repetiu o erro com a armadilha já documentada (na época em `docs/pontos-em-aberto.md`; hoje em `docs/ambiente.md`)
   pela tarefa 03: documentação não bastou. Os scripts entram na raiz antes de chamar `node`
   (`entrar_na_copia`, em `scripts/lib/comum.sh`) e `docs/ambiente.md` explica o asdf, mas nada avisa
   quem roda `node` à mão fora da cópia. As tarefas 24 e 25 repetiram o erro (`node` rodado fora do
@@ -470,3 +470,12 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   regra no protocolo das tarefas contra amend de commit já clonado.
 - **`npm install --save-dev` mudou a versão de um pacote já existente no lock** (tarefa 07), além do
   acréscimo pedido. Faltaria: conferência do diff do lock (só acréscimos) ao adicionar ferramenta.
+- **`git checkout -- <arquivo>` para desfazer uma troca temporária apagou a edição de verdade** (tarefa
+  24 e ajuste dos tipos do front): o agente trocou um tipo só para ver o teste de contrato falhar e
+  desfez voltando o arquivo ao `HEAD`, levando junto a mudança ainda não commitada. Percebeu pelo
+  `git diff` e reaplicou. Faltaria: orientação no protocolo das tarefas para desfazer troca temporária
+  a partir de uma cópia do arquivo, nunca do `HEAD`, quando o arquivo tem mudança pendente.
+- **Erro do orquestrador: tarefa contada do lado errado do aviso.** A primeira redação da I-30 punha a
+  tarefa 21 entre as que erraram "depois do aviso" do zsh, quando ela rodou antes dele; pego pela
+  auditoria de veracidade do painel final e corrigido para as tarefas 23 e 24. Faltaria: nada
+  automático; a R7 confere hash e arquivo, não a ordem dos fatos.

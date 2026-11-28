@@ -263,3 +263,71 @@ test('tsc: valor fora da união de literais e null onde o tipo não aceita falha
   assert.match(r.divergencias[0].erro, /Types of property 'status' are incompatible/)
   assert.match(r.divergencias[1].erro, /Types of property 'id' are incompatible/)
 })
+
+// --- Dicionários (objetos cujas chaves são dados, como `Stats.byStatus`) ----------------------------
+
+test('gerarArquivo: campo de dicionário ganha a lista de chaves contra keyof, com a linha marcada', () => {
+  const { texto, blocos } = gerarArquivo(
+    [{ nome: 'stats', rota: 'GET /api/stats', tipo: 'Stats', resposta: { byStatus: { open: 1, resolved: 0 }, outro: 2, vazio: {} }, dicionarios: ['byStatus', 'outro', 'vazio', 'ausente'] }],
+    () => './tipos',
+  )
+  const linhas = texto.split('\n')
+  // `outro` (não é objeto) e `ausente` não geram lista: a atribuição do bloco já os confere.
+  assert.deepEqual(blocos[0].chaves, [
+    { linha: blocos[0].fim - 1, campo: 'byStatus' },
+    { linha: blocos[0].fim, campo: 'vazio' },
+  ])
+  assert.equal(linhas[blocos[0].fim - 2], 'export const conferencia0_chaves0: (keyof NonNullable<Stats["byStatus"]>)[] = ["open" as const, "resolved" as const]')
+  assert.equal(linhas[blocos[0].fim - 1], 'export const conferencia0_chaves1: (keyof NonNullable<Stats["vazio"]>)[] = []')
+})
+
+test('lerResultado: erro na linha de uma lista de chaves nomeia o campo', () => {
+  const blocos = [{ nome: 'stats', rota: 'GET /api/stats', tipo: 'Stats', inicio: 3, fim: 9, chaves: [{ linha: 9, campo: 'byStatus' }] }]
+  const saida = `/x/contrato.ts(9,14): error TS2322: Type '"closed"' is not assignable to type 'Status'.\n`
+  const r = lerResultado(saida, '/x/contrato.ts', blocos)
+  assert.equal(r.divergencias.length, 1)
+  assert.match(r.divergencias[0].erro, /^chave desconhecida em 'byStatus': TS2322: Type '"closed"'/)
+})
+
+const TIPOS_DICIONARIO = `export type Status = 'open' | 'in_progress' | 'resolved'
+export type Painel = {
+  porStatus: Record<Status, number>
+  porRotulo: Record<string, number>
+}
+`
+
+const PAINEL = { porStatus: { open: 1, in_progress: 0, resolved: 2 }, porRotulo: { qualquer: 1 } }
+
+function compilarPainel(t, respostas) {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'contrato-front-teste-'))
+  t.after(() => fs.rmSync(pasta, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(pasta, 'tipos.ts'), TIPOS_DICIONARIO)
+  const conferencias = respostas.map((resposta, i) => ({
+    nome: `caso${i}`,
+    rota: `GET /caso${i}`,
+    tipo: 'Painel',
+    resposta,
+    dicionarios: ['porStatus', 'porRotulo'],
+  }))
+  return conferir(conferencias, { pasta, web: WEB, importarDe: () => './tipos' })
+}
+
+test('tsc dicionário: chaves conhecidas passam; em Record<string, …> qualquer chave passa; campo a mais fora do dicionário passa', { skip: SEM_TSC }, (t) => {
+  const r = compilarPainel(t, [PAINEL, { ...PAINEL, porRotulo: { outra: 3, mais: 4 }, extra: 'campo a mais' }])
+  assert.deepEqual({ divergencias: r.divergencias, outros: r.outros }, { divergencias: [], outros: [] })
+})
+
+test('tsc dicionário: chave desconhecida, chave que falta e valor de outro tipo falham, citando o campo', { skip: SEM_TSC }, (t) => {
+  const semResolved = { open: 1, in_progress: 0 }
+  const r = compilarPainel(t, [
+    { ...PAINEL, porStatus: { ...PAINEL.porStatus, closed: 4 } },
+    { ...PAINEL, porStatus: semResolved },
+    { ...PAINEL, porStatus: { ...PAINEL.porStatus, open: '1' } },
+  ])
+  assert.deepEqual(r.outros, [])
+  assert.deepEqual(r.divergencias.map((d) => d.nome), ['caso0', 'caso1', 'caso2'])
+  assert.match(r.divergencias[0].erro, /^chave desconhecida em 'porStatus': TS2322: .*"closed"/)
+  assert.match(r.divergencias[1].erro, /Types of property 'porStatus' are incompatible/)
+  assert.match(r.divergencias[1].erro, /Property 'resolved' is missing/)
+  assert.match(r.divergencias[2].erro, /The types of 'porStatus\.open' are incompatible/)
+})

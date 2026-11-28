@@ -1,8 +1,9 @@
 import { API_URL } from '../config'
+import type { User } from './auth'
 import { apiFetch, getToken } from './client'
 
 // Tipos do contrato HTTP como o front o recebe (datas chegam como string no JSON).
-type TicketStatus = 'open' | 'in_progress' | 'resolved'
+export type TicketStatus = 'open' | 'in_progress' | 'resolved'
 export type TicketCategory = 'billing' | 'technical' | 'account' | 'other'
 export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent'
 export type TriageStatus = 'pending' | 'done' | 'failed'
@@ -27,7 +28,7 @@ export type Reply = {
   authorId: string
   body: string
   createdAt: string
-  author: { id: string; name: string; role: string }
+  author: { id: string; name: string; role: User['role'] }
 }
 
 export type Attachment = {

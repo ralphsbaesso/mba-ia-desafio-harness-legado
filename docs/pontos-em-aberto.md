@@ -10,48 +10,8 @@ ponta a ponta estão em [validacao-final.md](validacao-final.md).
 
 ## Pendente de decisão
 
-1. **A [R7](gates.md#r7) avisa, em vez de reprovar, num clone raso.** Com
-   `git rev-parse --is-shallow-repository` = `true`, os hashes do [registro de incidentes](incidentes.md)
-   não estão todos na cópia; a R7 confere só o formato (linha de commit, tabela, formato do hash) e
-   imprime "clone raso: registro de incidentes não conferido; `git fetch --unshallow` para conferir" no
-   bloco `==> avisos` dos gates, que saem com 0 (conferido na
-   [revalidação](validacao-final.md#revalidação-depois-dos-ajustes)). Para isso o executor ganhou um
-   canal de aviso do coletor (`entrada.avisar`), que não vira violação. · Reprovar um clone raso por
-   uma regra de documento barraria quem só quer rodar os gates de código (CI com `--depth 1`,
-   avaliador), sem que o código tenha problema; avisar deixa o registro sem conferência nesse clone.
-   · **Decisão esperada:** manter o aviso, ou reprovar (violação `R7 docs/incidentes.md` "clone
-   raso") e exigir histórico completo.
-2. **O exemplo de violação da R7 edita um arquivo versionado.** A spec 09 diz que todo exemplo cria
-   arquivo novo e nunca edita arquivo versionado, mas a R7 só lê `docs/incidentes.md`, que já existe:
-   não há arquivo novo que a viole. O exemplo é um `.acrescimo` que `./scripts/violacao.sh R7 aplicar`
-   põe no fim do registro; o `desfazer` corta exatamente esses bytes, e só se o arquivo ainda termina
-   com eles (se foi editado depois, avisa e não mexe). O `git status` volta ao que era, como nos outros.
-   · Alternativa seria a R7 ler também outro arquivo só para o exemplo, o que muda a regra por causa do
-   exemplo. · **Decisão esperada:** aceitar a exceção, ou trocar o mecanismo do exemplo.
-3. **Tipos fracos no front escapam do teste de contrato.** `Stats.byStatus`, `byCategory` e
-   `byPriority` (`web/src/api/stats.ts`) são `Record<string, number>`, e `Reply.author.role`
-   (`web/src/api/tickets.ts`) é `string`: o [teste de contrato do
-   front](ambiente.md#teste-de-contrato-do-front) só confere o tipo dos valores e aceita qualquer
-   papel. · Apertá-los (chaves conhecidas, união de literais como em `User.role`) é mudança de tipo
-   no front, fora do escopo da tarefa 24. · **Decisão esperada:** aceitar, ou apertar os tipos.
-4. **Duas correções feitas na revalidação (tarefa 25).** A revalidação achou dois defeitos nos
-   scripts e os corrigiu, decidindo a forma sem consulta prévia:
-   - `./scripts/gates.sh` com Node antigo (18, o do sistema) ou com o shim do asdf sem a versão
-     instalada instalava as dependências e listava 13 "violações" (vitest, knip e dependency-cruiser
-     quebrando); agora recusa antes de tudo, com o que `node -v` respondeu, e sai com o **código 4**,
-     novo (`scripts/lib/comum.sh`, função `exigir_node`, usada também pela subida; teste em
-     `scripts/gates/coletores.test.mjs`);
-   - com `core.hooksPath` global, a subida dizia que o valor "foi trocado", como se a configuração
-     global tivesse sido alterada; agora diz que o global não foi alterado e que só nesta cópia o do
-     repositório vence (`scripts/up.sh`).
-   Os dois cenários que o dono pediu para validar deixaram limites: com `core.hooksPath` global, o
-   hook do repositório vence nesta cópia e o aviso sai só na primeira subida (nas seguintes o valor em
-   vigor já é `.githooks`); e um Node 22 de outra origem (nvm, pacote do sistema) não pôde ser
-   verificado, porque a máquina só tem o Node 18 do sistema além do asdf (verificados: o binário do
-   Node 22 direto no `PATH`, sem o shim, e a recusa com Node 18 e com o asdf sem a versão). Detalhe na
-   [revalidação](validacao-final.md#revalidação-depois-dos-ajustes).
-   · **Decisão esperada:** aceitar as duas correções e os dois limites como estão, ou pedir outra
-   forma (outro código de saída, outra mensagem, validar com outro Node).
+Nenhuma pendência em 2026-11-28: o dono decidiu os itens que estavam aqui (os limites foram para a
+tabela abaixo; as correções da revalidação foram aceitas como estão; os tipos do front foram apertados).
 
 ## Limites aceitos
 
@@ -75,6 +35,10 @@ Decididos pelo dono; cada linha: data · limite · onde está o detalhe.
 | 2026-11-28 | Legado mantido: o multer usa `memoryStorage` sem `limits`; o arquivo inteiro vai para a memória antes da checagem de 5 MB (413) | `api/src/http/routes/tickets.ts` |
 | 2026-11-28 | Legado mantido: mensagens de validação das bibliotecas em inglês (zod: "Invalid input: expected string, received undefined"; multer: "Unexpected file field") | — |
 | 2026-11-28 | Legado mantido: em `/api/stats`, `untriaged` soma os pendentes e os de triagem `failed` | — |
+| 2026-11-28 | A R7 avisa, em vez de reprovar, num clone raso (`git rev-parse --is-shallow-repository` = `true`): confere só o formato do registro, e o aviso sai no bloco `==> avisos` dos gates, que saem com 0 | [gates.md](gates.md#r7) |
+| 2026-11-28 | O exemplo de violação da R7 edita arquivo versionado (exceção à spec 09): acrescenta ao fim de `docs/incidentes.md`, e o `desfazer` corta exatamente esses bytes | [gates.md](gates.md#exemplos) |
+| 2026-11-28 | Com `core.hooksPath` global, o hook do repositório vence nesta cópia (os hooks globais não rodam aqui) e o aviso sai só na primeira subida | [gates.md](gates.md#hook-de-pre-commit) |
+| 2026-11-28 | Node 22 de outra origem (nvm, pacote do sistema) não verificado: a máquina da revalidação só tinha o do asdf e o Node 18 do sistema | [validacao-final.md](validacao-final.md#revalidação-depois-dos-ajustes) |
 
 ## Acréscimos à API
 
