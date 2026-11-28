@@ -3,7 +3,7 @@ import type { Request, Response } from 'express'
 import { errorHandler } from './errors'
 import { DomainError, DomainErrorCode } from '../domain/errors'
 
-function translate(err: unknown) {
+function translate(err: Error & { type?: string }) {
   const res = {
     statusCode: 0,
     body: undefined as unknown,

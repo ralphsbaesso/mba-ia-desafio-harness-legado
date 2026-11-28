@@ -1,6 +1,6 @@
 import { API_URL } from '../config'
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
@@ -8,6 +8,11 @@ export class ApiError extends Error {
   ) {
     super(message)
   }
+}
+
+// Mensagem para exibir na tela; como antes (`err.message`), algo que não é Error não mostra texto.
+export function errorMessage(err: unknown) {
+  return err instanceof Error ? err.message : ''
 }
 
 export function getToken() {

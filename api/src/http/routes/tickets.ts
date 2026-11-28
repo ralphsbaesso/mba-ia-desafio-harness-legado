@@ -5,6 +5,7 @@ import { Auth } from '../middlewares/auth'
 import { TicketService } from '../../services/ticket-service'
 import { AttachmentService, UploadedFile } from '../../services/attachment-service'
 import { SuggestionService } from '../../services/suggestion-service'
+import { ReplyWithAuthor, Ticket } from '../../domain/ticket'
 
 type TicketRoutesDeps = {
   auth: Auth
@@ -15,7 +16,7 @@ type TicketRoutesDeps = {
 
 const upload = multer({ storage: multer.memoryStorage() })
 
-export function toTicketJson(t: any) {
+function toTicketJson(t: Ticket) {
   return {
     id: t.id,
     title: t.title,
@@ -31,7 +32,7 @@ export function toTicketJson(t: any) {
   }
 }
 
-function toReplyJson(r: any) {
+function toReplyJson(r: ReplyWithAuthor) {
   return {
     id: r.id,
     ticketId: r.ticketId,

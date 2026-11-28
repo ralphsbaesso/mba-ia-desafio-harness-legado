@@ -142,3 +142,18 @@ Decisões tomadas durante as tarefas sem previsão explícita na spec, e suspeit
 4. **`HttpError` removido.** Depois desta etapa nenhuma rota lançava mais erro de regra com ele; os erros de protocolo (JSON inválido, Multer, 401 de token, 403 de papel, 404 de rota) já eram respostas diretas e continuam iguais. O teste de `errorHandler` cobre agora a tradução de domínio, Multer, JSON inválido e 500.
 5. **Ciclo desfeito:** `formatTicketRef` foi para `domain/ticket.ts`; `notification-service` importa de lá e `ticket-service` não o reexporta. O teste dele foi para `domain/ticket.test.ts`. A linha `[notificacao] chamado #<8> (<título>) atribuido para <id>` e o momento (depois do update, no assign) não mudaram.
 6. **Fallback `'cliente'`** só é coberto por teste unitário: apagar o cliente de um chamado viola a chave estrangeira, então não dá para montar o caso pela API.
+
+## Tarefa 12 — Correção do legado, etapa 4: tipos, lint e código morto (G1, G2, G10)
+
+1. **`req.user`** é tipado por augmentation do Express em `api/src/http/express.d.ts` (`user: CurrentUser`, não opcional). É preenchido por `requireAuth`, e só as rotas atrás dele o leem. As rotas públicas (`register`, `login`, `health`) não o usam.
+2. **Claims do JWT:** como no legado, `requireAuth` não confere o formato das claims. Payload em texto vira `{}`, e `sub` é tomado como string (`claims.sub as string`, na fronteira de confiança do token assinado por `signToken`). Validar mudaria a resposta para token forjado com o segredo padrão `dev-secret`. Suspeita registrada: token válido sem `sub`/`role` passa pela autenticação.
+3. **`errorHandler`** recebe `Error & { type?: string }`, que é o que o Express entrega (erro de domínio, do multer, do body-parser ou inesperado). O comportamento não mudou.
+4. **`TicketService.getDetails`** lança `Error` explícito se o chamado sumir entre a checagem e a leitura (nada apaga chamado). No legado a rota quebrava ao serializar `null`. A resposta continua 500 `internal_error`; só o texto do log muda.
+5. **Front:** os tipos do contrato HTTP ficam em `web/src/api/tickets.ts` (uniões de status, categoria, prioridade e triagem). **Risco aceito:** as uniões podem divergir entre API e front, e não há teste de contrato que pegue isso.
+6. **Front, erro na tela:** `errorMessage(err)` em `web/src/api/client.ts` devolve `err.message` para `Error` e `''` para o resto. Antes era `undefined`; as telas só mostram o erro quando ele é verdadeiro, então nada muda na tela.
+7. **Removidos:**
+   - `api/src/utils/legacy-sla.ts`, que ninguém importava;
+   - `calculateSlaDeadline`, sem uso e sem teste;
+   - a classe `ApiError` deixou de ser exportada, e `formatCurrency` saiu;
+   - as dependências `lodash` (API) e `axios` (front).
+   No lock do front, cinco pacotes compartilhados com ferramentas de desenvolvimento (`debug`, `ms`, `es-errors`, `function-bind`, `hasown`) só ganharam `"dev": true`; nenhuma versão mudou.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AttachmentService, UploadedFile } from './attachment-service'
 import { TicketService } from './ticket-service'
+import { NewAttachment } from '../repositories/attachment-repository'
 import { DomainError } from '../domain/errors'
 import { CurrentUser } from '../domain/ticket'
 
@@ -16,7 +17,7 @@ function fakeTicketService(ticket: { id: string; customerId: string }) {
 }
 
 const fakeAttachments = {
-  create: async (data: any) => ({ id: 'att1', createdAt: new Date(), ...data }),
+  create: async (data: NewAttachment) => ({ id: 'att1', createdAt: new Date(), ...data }),
   findById: async () => null,
 }
 

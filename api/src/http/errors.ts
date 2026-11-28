@@ -14,7 +14,7 @@ const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
   unauthorized: 401,
 }
 
-export function asyncHandler(fn: (req: any, res: Response, next: NextFunction) => Promise<any>) {
+export function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<void>) {
   return (req: Request, res: Response, next: NextFunction) => {
     fn(req, res, next).catch(next)
   }
@@ -24,7 +24,9 @@ export function notFoundHandler(_req: Request, res: Response) {
   res.status(404).json({ error: 'not_found', message: 'Rota não encontrada' })
 }
 
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+// O Express entrega aqui o que foi lançado ou passado a next(err): erro de domínio, do multer, do body-parser
+// (`type: 'entity.parse.failed'`) ou inesperado.
+export function errorHandler(err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof DomainError) {
     return res.status(DOMAIN_ERROR_STATUS[err.code]).json({ error: err.code, message: err.message })
   }
