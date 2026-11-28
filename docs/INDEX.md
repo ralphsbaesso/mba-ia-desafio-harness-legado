@@ -22,6 +22,12 @@
 | [specs/14-readme.md](specs/14-readme.md) | README para humanos |
 | [specs/15-validacao-final.md](specs/15-validacao-final.md) | Fluxo do avaliador de ponta a ponta |
 
+## Outros documentos
+
+| Documento | Assunto |
+|---|---|
+| [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
+
 ## Ordem de execução
 
 As specs são numeradas por assunto. A execução segue: 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 10 → 09 → 11 → 12 → 13 → 14 → 15. As regras dos gates (06 a 08) são escritas antes da correção do código (10), que é guiada pela saída delas; as regras próprias (09) entram com o código já corrigido.
