@@ -71,6 +71,41 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    `AGENTS.md`; hoje a conferência é manual. · **Decisão esperada:** criar uma verificação nos gates
    (hash existe e contém o arquivo citado), ou manter a conferência manual na revisão.
 
+## Validação final
+
+1. **Nenhum teste com navegador real.** Na [validação final](validacao-final.md), os passos "pelo
+   front" foram conferidos sem navegador: o módulo de config servido pelo Vite, o preflight CORS com a
+   origem do front de cada cópia e o fluxo completo (login, chamado, triagem, anexo em `multipart`)
+   pelas mesmas chamadas de `web/src/api/`. Nada disso renderiza as telas, executa o React nem confere
+   o `localStorage` ou o texto "Financeiro / prioridade Urgente" na tela. · Um teste de navegador
+   (Playwright ou similar) é dependência nova, que só entra perguntando. · **Decisão esperada:** aceitar
+   a conferência por HTTP, ou autorizar um teste de ponta a ponta com navegador.
+2. **Publicação: os commits locais não foram enviados ao fork.** O avaliador clona o fork público,
+   não esta pasta. Em 2026-11-28, antes do commit da tarefa 18: `git status` sem pendência de commit,
+   mas "à frente de 'origin/main'"; `git log origin/main..HEAD --oneline` lista todos os commits do
+   harness; `git ls-remote origin main` aponta `e515681`, o commit inicial do repositório base. **Até o
+   envio, quem clonar o fork recebe só o legado:** nenhum script, gate, hook ou documento deste
+   trabalho, e nenhum hash do [registro de incidentes](incidentes.md) existe lá. A validação não faz
+   `git push`. · O envio é decisão do dono do repositório. · **Decisão esperada:** enviar com
+   `git push origin main`, sem reescrever o histórico (sem rebase, squash nem amend, para os hashes do
+   registro continuarem válidos); conferir `git log origin/main..HEAD` vazio; e repetir o passo 1 da
+   [validação final](validacao-final.md) a partir da URL do fork.
+3. **Não verificado: macOS.** A validação rodou só em Linux. Os scripts dizem ser compatíveis com bash
+   3.2 e as ferramentas do macOS, mas nada disso foi executado lá. · Não há macOS disponível. ·
+   **Decisão esperada:** aceitar o risco, ou validar a subida, a derrubada e os gates num macOS.
+4. **Não verificado: máquina sem asdf.** Toda execução usou o Node 22.23.5 do asdf, com o
+   `.tool-versions` da cópia. Não foi testado Node 22 de outra origem (nvm, pacote do sistema), nem o
+   asdf sem a versão exata do `.tool-versions` instalada (a falha esperada está em
+   [ambiente.md](ambiente.md#solução-de-problemas)). · **Decisão esperada:** aceitar, ou validar com
+   outra instalação de Node.
+5. **Não verificado: `core.hooksPath` global de terceiros.** A subida grava `core.hooksPath` no
+   repositório (que vence o global) e avisa quando troca um valor anterior, mas não foi testada numa
+   máquina com `core.hooksPath` global (Husky, ferramentas corporativas). · **Decisão esperada:**
+   aceitar, ou testar a subida e o hook com um `core.hooksPath` global configurado.
+6. **Não verificado: caminho com espaço ou acento subido de verdade.** A identidade da cópia e os
+   scripts tratam o caminho, mas a validação final usou pastas sem espaço nem acento. · **Decisão
+   esperada:** aceitar, ou subir e derrubar uma cópia numa pasta como `minha cópia/balcão`.
+
 ## Acréscimos à API
 
 Rotas, campos ou códigos de erro novos (o que existe não muda; a caixa-preta não cobre o que foi

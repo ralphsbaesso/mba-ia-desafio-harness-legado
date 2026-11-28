@@ -41,6 +41,7 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
 | I-19 | Primeira versão do `AGENTS.md` barrada pela R4 | documento | `86417c7` | `scripts/gates/agents-md.mjs` | gate preexistente |
 | I-20 | Dois revisores plantando na mesma cópia (tarefa 06) | processo | `27a8b3e` | `scripts/gates.sh` | barreira nova |
 | I-21 | Dois revisores escrevendo na mesma cópia (tarefa 13) | processo | `86417c7` | `docs/gates.md` | só aviso |
+| I-22 | Teste do hook em clone sem identidade do Git | gate que escapa | `1a5e60d` | `scripts/up.sh` | barreira nova (avisa, não impede) |
 
 ## Modelo de entrada
 
@@ -123,6 +124,22 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   barra final evita pegar pastas de nome parecido"; `docs/ambiente.md` (seção "Solução de problemas")
   dá o comando com `"<raiz>/"` e explica a barra final.
 - **Commit:** `a7bd072` · `scripts/down.sh`
+
+### I-22 · Teste do hook em clone sem identidade do Git (tarefa 18)
+
+- **O que aconteceu:** o agente da validação final (tarefa 18) rodou o passo 7 do avaliador num clone
+  novo sem `user.name`/`user.email` (a identidade estava só no `.git/config` da pasta de
+  desenvolvimento). Os dois `git commit` saíram com código 128, "Author identity unknown", **antes** de o
+  Git chamar o hook; o agente tomou esse primeiro resultado como o teste do hook até ler o log. O
+  harness não avisava: num clone assim, o bloqueio de tipos e lint nunca aparece. Percebido lendo o log
+  do commit; confirmado depois pela revisão de QA (adversário).
+- **Mudança no harness:** `scripts/up.sh`, etapa "hook do Git": `git var GIT_AUTHOR_IDENT` e
+  `git var GIT_COMMITTER_IDENT` (que resolvem a identidade como o commit) e, se falharem, o aviso "o Git
+  desta cópia não tem identidade (user.name e user.email); sem ela, git commit para [...] antes de
+  rodar o hook", com os dois `git config` para configurar, repetido como `Aviso:` no resumo final. Barreira nova do tipo aviso: avisa, não impede; a subida continua com código 0 e o
+  commit sem identidade continua parando antes do hook. Documentado em `README.md`, `docs/gates.md` e
+  `docs/ambiente.md`.
+- **Commit:** `1a5e60d` · `scripts/up.sh`
 
 ## Gates
 
@@ -289,7 +306,14 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   aborta com "no matches found", e a saída vazia pareceu "limpo"; `for g in $PGS` não divide palavras;
   `PIPESTATUS` não existe. Os scripts do harness são bash e não sofrem disso, mas nem o `AGENTS.md` nem
   `docs/ambiente.md` avisam o agente. Faltaria: um aviso no `AGENTS.md` (ver
-  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, item 7).
+  [pontos-em-aberto.md](pontos-em-aberto.md), Ambiente, item 7). A tarefa 18 tropeçou de novo: uma
+  string de variáveis `$E` usada como prefixo de comando não foi dividida (127, nada rodou, e a cópia de
+  teste ficou no ar até a rodada seguinte), e um `grep --include=*.ts` sem aspas abortou.
+- **`node` sem versão fora da cópia na validação** (tarefa 18): os ouvintes `node -e` que ocupariam as
+  portas 4000 e 5173 foram lançados numa pasta sem `.tool-versions`; o asdf recusou ("No version is set
+  for command node") e a primeira rodada do teste de porta ocupada não testou nada. Percebido pela saída
+  (portas padrão escolhidas e ouvintes sem resposta); refeito com `ASDF_NODEJS_VERSION`. Mesma classe do
+  item seguinte.
 - **`node` do asdf fora da cópia** (tarefas 03 e 04): o shim falha (126) numa pasta sem
   `.tool-versions`. A tarefa 04 repetiu o erro com a armadilha já documentada em `docs/pontos-em-aberto.md`
   pela tarefa 03: documentação não bastou. Os scripts entram na raiz antes de chamar `node`

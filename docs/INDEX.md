@@ -33,6 +33,7 @@
 | [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências, limites conhecidos e suspeitas para o dono do repositório reavaliar |
 | [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
 | [auditoria-claude-md.md](auditoria-claude-md.md) | Cada afirmação do `CLAUDE.md` legado conferida contra o repositório: o que era verdade, o que mentia e para onde foi |
+| [validacao-final.md](validacao-final.md) | Os onze passos do fluxo do avaliador num clone novo: comando, evidência e resultado de cada um (2026-11-28) |
 
 A porta de entrada para agentes é o [`AGENTS.md`](../AGENTS.md) da raiz, que aponta para cá; para
 humanos (rodar, gates, decisões), o [`README.md`](../README.md), que resume estes documentos e também
