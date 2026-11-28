@@ -7,7 +7,6 @@ import { createAttachmentRoutes } from './routes/attachments'
 import { createStatsRoutes } from './routes/stats'
 import { createAuth } from './middlewares/auth'
 import { errorHandler, notFoundHandler } from './errors'
-import { AiSettings } from '../integrations/ai-client'
 import { AuthService } from '../services/auth-service'
 import { TicketService } from '../services/ticket-service'
 import { AttachmentService } from '../services/attachment-service'
@@ -18,7 +17,6 @@ import { StatsService } from '../services/stats-service'
 type AppDeps = {
   webOrigins: string[]
   jwtSecret: string
-  ai: AiSettings
   authService: AuthService
   ticketService: TicketService
   attachmentService: AttachmentService

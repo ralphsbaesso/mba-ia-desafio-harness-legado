@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Request, Response } from 'express'
-import { errorHandler, HttpError } from './errors'
+import { errorHandler } from './errors'
 import { DomainError, DomainErrorCode } from '../domain/errors'
 
 function translate(err: unknown) {
@@ -37,10 +37,21 @@ describe('errorHandler', () => {
     expect(translate(new DomainError(code, 'mensagem'))).toEqual({ status, body: { error: code, message: 'mensagem' } })
   })
 
-  it('mantém a tradução do HttpError', () => {
-    expect(translate(new HttpError(401, 'unauthorized', 'Usuário não encontrado'))).toEqual({
-      status: 401,
-      body: { error: 'unauthorized', message: 'Usuário não encontrado' },
-    })
+  it('erro do multer sai como 422 com a mensagem dele', () => {
+    const err = Object.assign(new Error('Unexpected file field'), { name: 'MulterError' })
+    expect(translate(err)).toEqual({ status: 422, body: { error: 'validation_error', message: 'Unexpected file field' } })
+  })
+
+  it('JSON inválido sai como 400', () => {
+    const err = Object.assign(new Error('Unexpected end of JSON input'), { type: 'entity.parse.failed' })
+    expect(translate(err)).toEqual({ status: 400, body: { error: 'bad_request', message: 'JSON inválido' } })
+  })
+
+  it('erro inesperado sai como 500 e vai para o log', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const err = new Error('boom')
+    expect(translate(err)).toEqual({ status: 500, body: { error: 'internal_error', message: 'Erro interno' } })
+    expect(log).toHaveBeenCalledWith('erro inesperado', err)
+    log.mockRestore()
   })
 })

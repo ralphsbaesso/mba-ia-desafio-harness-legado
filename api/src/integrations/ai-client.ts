@@ -84,10 +84,11 @@ export async function classifyTicket(ticket: TicketInput, ai: AiSettings): Promi
   return classifyFake(ticket)
 }
 
+// No modo openai devolve o conteúdo como vem (pode ser null), como a rota fazia antes de usar a integração.
 export async function suggestReply(
   input: { customerName: string; title: string; description: string },
   ai: AiSettings,
-) {
+): Promise<string | null> {
   if (ai.mode === 'openai') {
     const completion = await openaiClient(ai.apiKey).chat.completions.create({
       model: MODEL,
@@ -96,7 +97,7 @@ export async function suggestReply(
         { role: 'user', content: `Cliente: ${input.customerName}\nTítulo: ${input.title}\n\n${input.description}` },
       ],
     })
-    return completion.choices[0].message.content || ''
+    return completion.choices[0].message.content
   }
   return suggestReplyFake(input)
 }
