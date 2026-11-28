@@ -11,6 +11,38 @@
 info() { printf '%s\n' "$*"; }
 aviso() { printf '%s\n' "$*" >&2; }
 
+# etapa <nome>: anuncia a etapa e guarda o nome para as mensagens de falha.
+ETAPA="início"
+etapa() {
+  ETAPA=$1
+  info "==> $1"
+}
+
+# falhar <mensagem> [log] [dica]: mostra a etapa, o fim do log (LINHAS_DE_LOG, padrão 40) e a
+# dica, e sai com 1. Estado e próximo passo ficam no trap EXIT de quem chama.
+falhar() {
+  aviso ""
+  aviso "ERRO na etapa \"$ETAPA\": $1"
+  if [ -n "${2:-}" ] && [ -s "$2" ]; then
+    aviso "--- últimas linhas de $2 ---"
+    tail -n "${LINHAS_DE_LOG:-40}" "$2" >&2
+    aviso "---"
+  fi
+  [ -z "${3:-}" ] || aviso "$3"
+  exit 1
+}
+
+# repetir <n> <comando...>: na limpeza, um segundo Ctrl-C pode matar o node filho (o Node volta
+# SIGINT ao padrão mesmo herdando-o ignorado); o shell ignora e tenta de novo.
+repetir() {
+  local n=$1 i=1
+  shift
+  while ! "$@"; do
+    [ "$i" -lt "$n" ] || return 1
+    i=$((i + 1))
+  done
+}
+
 eh_numero() {
   case "${1:-}" in
     '' | *[!0-9]*) return 1 ;;
@@ -25,12 +57,20 @@ entrar_na_copia() {
   dir_scripts=$(cd "$(dirname "$1")" && pwd -P) || return 1
   LIB="$dir_scripts/lib"
   cd "$dir_scripts/.." || return 1
+  PASTA_DA_COPIA=$(pwd -P) || return 1
 }
 
 # identificar_copia: define RAIZ (caminho real da raiz), ID (projeto do Compose), ESTADO e LOGS,
 # e entra na raiz. Pressupõe entrar_na_copia e o node no PATH.
+# A raiz do Git tem de ser a pasta pai de scripts/: numa cópia sem .git próprio (zip extraído,
+# `cp -r`) dentro de outro clone, o Git subiria até o clone de fora e os scripts agiriam nele.
 identificar_copia() {
   RAIZ=$(node "$LIB/identidade.mjs" raiz) || return 1
+  if [ "$RAIZ" != "$PASTA_DA_COPIA" ]; then
+    aviso "erro: $PASTA_DA_COPIA não é a raiz de um clone ou worktree Git: a raiz encontrada foi $RAIZ"
+    aviso "      (nada foi tocado; os scripts só agem na cópia que os contém)"
+    return 1
+  fi
   ID=$(node "$LIB/identidade.mjs" id) || return 1
   cd "$RAIZ" || return 1
   ESTADO="$RAIZ/.balcao"

@@ -18,42 +18,12 @@ PORTA_PADRAO_WEB=5173
 . "$(cd "$(dirname "$0")" && pwd -P)/lib/comum.sh" || exit 1
 entrar_na_copia "$0" || exit 1
 
-ETAPA="início"
 # 1 depois que "encerrar processos anteriores" passou: dali em diante, com a trava em mãos, tudo
 # o que está registrado na cópia foi iniciado por esta execução.
 PROCESSOS_DESTA_SUBIDA=0
 BANCO_TOCADO=0
 ID=""
 LOGS=""
-
-etapa() {
-  ETAPA=$1
-  info "==> $1"
-}
-
-# falhar <mensagem> [log] [dica]: mostra a etapa, o fim do log e a dica; a limpeza fica no trap.
-falhar() {
-  aviso ""
-  aviso "ERRO na etapa \"$ETAPA\": $1"
-  if [ -n "${2:-}" ] && [ -s "$2" ]; then
-    aviso "--- últimas linhas de $2 ---"
-    tail -n "$LINHAS_DE_LOG" "$2" >&2
-    aviso "---"
-  fi
-  [ -z "${3:-}" ] || aviso "$3"
-  exit 1
-}
-
-# repetir <n> <comando...>: na limpeza, um segundo Ctrl-C pode matar o node filho (o Node volta
-# SIGINT ao padrão mesmo herdando-o ignorado); o shell ignora e tenta de novo.
-repetir() {
-  local n=$1 i=1
-  shift
-  while ! "$@"; do
-    [ "$i" -lt "$n" ] || return 1
-    i=$((i + 1))
-  done
-}
 
 ao_sair() {
   local codigo=$?
@@ -311,7 +281,7 @@ info "  Front:    http://localhost:$PORTA_WEB"
 info "  Banco:    $URL_DB"
 info "  Anexos:   $ANEXOS"
 info "  Logs:     $LOGS"
-info "  Derrubar: ./scripts/down.sh"
+info "  Derrubar: ./scripts/down.sh (preserva banco e anexos; --purge apaga tudo)"
 info "  Contas:   admin@balcao.dev / Admin@123, agente@balcao.dev / Agente@123, cliente@balcao.dev / Cliente@123"
 info "Cada cópia tem as suas portas: use os endereços acima, não 4000/5173 de cabeça."
 exit 0
