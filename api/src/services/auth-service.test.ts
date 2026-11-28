@@ -46,4 +46,38 @@ describe('AuthService', () => {
       message: 'E-mail ou senha inválidos',
     })
   })
+
+  it('valida o corpo antes de consultar, com a mensagem do primeiro problema', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    await expect(service.register({ name: ' ', email: 'x', password: '1' })).rejects.toMatchObject({
+      code: 'validation_error',
+      message: 'Nome é obrigatório',
+    })
+    await expect(service.register({ name: 'Maria', email: 'nao-e-email', password: '12345678' })).rejects.toMatchObject({
+      code: 'validation_error',
+      message: 'E-mail inválido',
+    })
+    await expect(service.register({ name: 'Maria', email: 'maria@x.com', password: '123' })).rejects.toMatchObject({
+      code: 'validation_error',
+      message: 'A senha precisa ter pelo menos 8 caracteres',
+    })
+    await expect(service.login(undefined)).rejects.toMatchObject({ code: 'validation_error' })
+  })
+
+  it('normaliza o e-mail no cadastro e no login', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    await service.register({ name: ' Maria ', email: ' MARIA@X.com ', password: '12345678' })
+    const user = await service.login({ email: 'Maria@x.COM', password: '12345678' })
+    expect(user).toEqual({ id: 'u1', name: 'Maria', email: 'maria@x.com', role: 'customer' })
+  })
+
+  it('devolve o usuário logado e recusa usuário que não existe mais', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    const created = await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
+    expect(await service.getCurrentUser(created.id)).toEqual(created)
+    await expect(service.getCurrentUser('sumiu')).rejects.toMatchObject({
+      code: 'unauthorized',
+      message: 'Usuário não encontrado',
+    })
+  })
 })

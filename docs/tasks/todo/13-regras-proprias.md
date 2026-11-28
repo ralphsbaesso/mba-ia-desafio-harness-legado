@@ -19,3 +19,8 @@ Acrescentar as quatro regras próprias aos gates, com exemplos de violação ver
 - Uma variação de cada exemplo também é barrada.
 - `./scripts/gates.sh` com código 0 antes da subida, com a cópia no ar e depois de `down --purge`.
 - `bash kit-gates/verificar.sh . "./scripts/gates.sh"` com código 0.
+
+## Notas vindas do QA das tarefas anteriores
+
+- **Fronteira da composição.** `api/src/composition.ts` é o único arquivo de `api/src/` que pode juntar repositórios concretos e serviços, e nenhum gate vigia a fronteira dele (pode importar `http/`, `express` ou receber regra de negócio sem ser acusado). Incluir nas regras próprias: a composição não importa `http/`, `express`, `multer`, `openai` nem `jobs/`, e só `main.ts` e `jobs/` importam a composição. Pode ser parte da R2 ou uma regra nova, com exemplo de violação.
+- **Poda do `docs/pontos-em-aberto.md`.** O arquivo acumulou decisões já implementadas. Ao escrever `docs/gates.md`, mover para ele o que é decisão ou limite de gate e deixar em pontos em aberto só o que tem ação futura ou depende do dono do repositório.

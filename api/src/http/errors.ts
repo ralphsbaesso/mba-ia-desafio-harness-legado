@@ -11,6 +11,7 @@ const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
   unsupported_type: 415,
   email_taken: 409,
   invalid_credentials: 401,
+  unauthorized: 401,
 }
 
 export class HttpError extends Error {

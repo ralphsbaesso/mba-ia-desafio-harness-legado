@@ -1,0 +1,41 @@
+import { Config } from './config/env'
+import { classifyTicket } from './integrations/ai-client'
+import { createPrismaClient } from './repositories/prisma'
+import { PrismaAttachmentRepository } from './repositories/attachment-repository'
+import { PrismaHealthRepository } from './repositories/health-repository'
+import { PrismaReplyRepository } from './repositories/reply-repository'
+import { PrismaStatsRepository } from './repositories/stats-repository'
+import { PrismaTicketRepository } from './repositories/ticket-repository'
+import { PrismaUserRepository } from './repositories/user-repository'
+import { AttachmentService } from './services/attachment-service'
+import { AuthService } from './services/auth-service'
+import { HealthService } from './services/health-service'
+import { StatsService } from './services/stats-service'
+import { SuggestionService } from './services/suggestion-service'
+import { TicketService } from './services/ticket-service'
+import { TriageService } from './services/triage-service'
+
+// Ponto de composição: monta repositórios e serviços a partir da config. Não conhece HTTP; quem
+// monta o app é main.ts. Cada processo (API e worker) cria o seu cliente Prisma por aqui.
+
+export function createApiServices(config: Config) {
+  const prisma = createPrismaClient(config.databaseUrl, config.nodeEnv === 'development' ? ['warn', 'error'] : ['error'])
+  const users = new PrismaUserRepository(prisma)
+  const ticketService = new TicketService(new PrismaTicketRepository(prisma), new PrismaReplyRepository(prisma))
+
+  return {
+    authService: new AuthService(users),
+    ticketService,
+    attachmentService: new AttachmentService(new PrismaAttachmentRepository(prisma), ticketService, config.uploadDir),
+    suggestionService: new SuggestionService(ticketService, users),
+    healthService: new HealthService(new PrismaHealthRepository(prisma)),
+    statsService: new StatsService(new PrismaStatsRepository(prisma)),
+  }
+}
+
+// O worker do legado criava o cliente sem opção de log; continua assim.
+export function createTriageService(config: Config) {
+  const prisma = createPrismaClient(config.databaseUrl)
+  const ai = { mode: config.aiMode, apiKey: config.openaiApiKey }
+  return new TriageService(new PrismaTicketRepository(prisma), (ticket) => classifyTicket(ticket, ai))
+}

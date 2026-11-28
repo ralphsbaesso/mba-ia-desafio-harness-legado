@@ -1,4 +1,4 @@
-import { prisma } from './prisma'
+import { PrismaClient } from '@prisma/client'
 import { Ticket, TicketStatus } from '../domain/ticket'
 
 export type TicketFilter = {
@@ -14,19 +14,22 @@ export interface TicketRepository {
   findByIdWithDetails(id: string): Promise<any | null>
   list(filter: TicketFilter, page: number, pageSize: number): Promise<{ items: Ticket[]; total: number }>
   update(id: string, data: TicketUpdate): Promise<Ticket>
+  findPendingTriage(limit: number): Promise<Ticket[]>
 }
 
 export class PrismaTicketRepository implements TicketRepository {
+  constructor(private prisma: PrismaClient) {}
+
   create(data: { title: string; description: string; customerId: string }) {
-    return prisma.ticket.create({ data })
+    return this.prisma.ticket.create({ data })
   }
 
   findById(id: string) {
-    return prisma.ticket.findUnique({ where: { id } })
+    return this.prisma.ticket.findUnique({ where: { id } })
   }
 
   findByIdWithDetails(id: string) {
-    return prisma.ticket.findUnique({
+    return this.prisma.ticket.findUnique({
       where: { id },
       include: {
         replies: {
@@ -43,20 +46,26 @@ export class PrismaTicketRepository implements TicketRepository {
     if (filter.customerId) where.customerId = filter.customerId
     if (filter.status) where.status = filter.status
     const [items, total] = await Promise.all([
-      prisma.ticket.findMany({
+      this.prisma.ticket.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      prisma.ticket.count({ where }),
+      this.prisma.ticket.count({ where }),
     ])
     return { items, total }
   }
 
   update(id: string, data: TicketUpdate) {
-    return prisma.ticket.update({ where: { id }, data })
+    return this.prisma.ticket.update({ where: { id }, data })
+  }
+
+  findPendingTriage(limit: number) {
+    return this.prisma.ticket.findMany({
+      where: { triageStatus: 'pending' },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    })
   }
 }
-
-export const ticketRepository = new PrismaTicketRepository()

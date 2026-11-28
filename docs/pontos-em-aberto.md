@@ -9,7 +9,7 @@ Decisões tomadas durante as tarefas sem previsão explícita na spec, e suspeit
    - `api/src/http/routes/attachments.ts` (pasta de anexos);
    - `api/src/repositories/prisma.ts` (URL do banco e `NODE_ENV`).
 
-   Isso some na tarefa 10 (composição), quando os serviços chegarem prontos de um ponto de composição. `http/middlewares/auth.ts` já lê o segredo dentro de `signToken` e `requireAuth`, não na importação. `loadConfig()` sem argumento é memoizada: uma leitura do `.env` e uma validação por processo.
+   Isso some na tarefa 10 (composição), quando os serviços chegarem prontos de um ponto de composição. **Resolvido na tarefa 10:** `loadConfig()` só é chamada por `main.ts`, pelo worker e por `prisma/seed.ts` (e pelos testes de config e o helper de integração). `http/middlewares/auth.ts` já lê o segredo dentro de `signToken` e `requireAuth`, não na importação. `loadConfig()` sem argumento é memoizada: uma leitura do `.env` e uma validação por processo.
 2. **O `api/.env` opcional só preenche variável que não foi exportada.** Ele é lido de `api/.env` (caminho relativo ao módulo de config, não ao diretório atual) com `util.parseEnv`, e o que já está no ambiente prevalece. Consequência para a subida (specs 03 e 04): ela precisa exportar **todas** as variáveis da cópia (`DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `WEB_ORIGIN` etc.). Se deixar alguma de fora, uma cópia herda o banco ou a pasta de anexos de um `.env` antigo esquecido no disco. `process.loadEnvFile` não foi usado porque a documentação do Node não garante, em todas as versões 22.x, que ele não sobrescreve.
 3. **Validação sem mudar o que o legado aceitava:**
    - `AI_MODE`: só o valor exato `openai` liga a OpenAI; qualquer outro (`OpenAI`, `mock`, vazio) é `fake`, sem erro, como no legado.
@@ -117,3 +117,19 @@ Decisões tomadas durante as tarefas sem previsão explícita na spec, e suspeit
    - `AttachmentService.getForDownload` engole qualquer erro da busca do chamado (inclusive falha de banco) e responde 404 "Anexo não encontrado", escondendo erro de infraestrutura.
    - O multer usa `memoryStorage` sem `limits`: o arquivo inteiro vai para a memória antes da checagem de 5 MB (413). Um envio muito grande consome memória da API.
    - Mensagens de validação que vêm das bibliotecas saem em inglês: `login` sem campos responde 422 "Invalid input: expected string, received undefined" (zod) e campo de arquivo com outro nome responde 422 "Unexpected file field" (multer).
+
+## Tarefa 10 — Correção do legado, etapa 2: composição (G4 e cliente Prisma único)
+
+1. **Composição em `api/src/composition.ts`**, sem importar `http/`: `createApiServices(config)` monta o cliente Prisma, os repositórios e os serviços da API; `createTriageService(config)` monta o do worker. Cada processo cria o seu cliente pela mesma função (`createPrismaClient` em `repositories/prisma.ts`, único `new PrismaClient` de `src/`). O cliente da API mantém o log de antes (`warn`+`error` em `development`, só `error` fora); o do worker continua sem opção de log, como era.
+2. **Fábricas:** `createApp(deps)` recebe serviços, `webOrigins`, `jwtSecret` e `ai`; cada rota é `createXRoutes(deps)`. `createAuth(jwtSecret)` devolve `requireAuth` e `signToken`, criados uma vez no `createApp`. `requireRole` não depende de segredo e ficou como era.
+3. **Validação de register/login no `AuthService`**, recebendo `unknown` como em tickets. A ordem (validação antes da consulta) e as mensagens são as mesmas (mesmos schemas, primeira issue). Conferido pelo roteiro de curl com corpo ausente, `{}`, array, texto puro, campos faltando, e-mail inválido, senha curta e nome só com espaços: diff vazio.
+4. **`unauthorized` (401) entrou na lista de códigos de domínio** para o `/me` de usuário apagado ("Usuário não encontrado"). O 401 de token ausente/inválido continua no middleware.
+5. **`suggest-reply`:** a rota pede o contexto a `SuggestionService.getContext(user, id)` (chamado com a checagem de acesso + nome do cliente, `'cliente'` se ele não existe). O 403 de cliente e a parte de IA ficaram na rota (etapa 3).
+6. **Estatísticas:** `StatsRepository.countTickets()` faz os três `groupBy` em paralelo; `StatsService.getStats()` monta as chaves zeradas na mesma ordem e conta nulo como `untriaged`.
+7. **Saúde:** `HealthService.isDatabaseUp()` faz o `SELECT 1` via `HealthRepository` e registra `health: banco fora <erro>` como a rota fazia.
+8. **Worker:** `TriageService.runOnce()` com lote de 10 (`findPendingTriage`, `createdAt` crescente), as mesmas transições e os mesmos logs; o laço, o intervalo e o log de partida continuam em `jobs/triage-worker.ts`. O classificador chega injetado (a composição liga `classifyTicket` com o modo de IA da config).
+9. **Testes de integração** (`api/test/integration/helpers.ts`) passaram a montar o próprio cliente (`createPrismaClient`, log `error`) e os repositórios, porque os singletons dos repositórios saíram.
+10. **Suspeitas (não corrigidas):**
+    - O token de um usuário apagado continua aceito por `requireAuth` em todas as rotas (só o `/me` confere se o usuário existe); conferido na cópia: abrir chamado com esse token responde 500 `internal_error` (chave estrangeira) e listar chamados responde 200 com lista vazia, em vez de 401.
+    - Em `/api/stats`, `untriaged` soma os chamados pendentes e os de triagem `failed` (os dois têm categoria e prioridade nulas).
+
