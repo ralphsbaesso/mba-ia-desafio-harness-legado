@@ -10,15 +10,7 @@ ponta a ponta estão em [validacao-final.md](validacao-final.md).
 
 ## Pendente de decisão
 
-1. **Publicação: os commits locais ainda não foram enviados ao fork.** O avaliador clona o fork
-   público, não esta pasta; em 2026-11-28 o fork aponta `e515681`, o commit inicial do repositório
-   base. **Até o envio, quem clonar o fork recebe só o legado:** nenhum script, gate, hook ou
-   documento deste trabalho, e nenhum hash do [registro de incidentes](incidentes.md) existe lá. ·
-   O dono autorizou o envio ([spec 22](specs/22-revalidacao-e-publicacao.md), requisito 3), que é a
-   fase B da tarefa 25, depois do commit final e da aprovação do QA. · **Decisão esperada:** nenhuma
-   além da já tomada; o item sai quando `git log origin/main..HEAD` estiver vazio e o passo 1 da
-   validação tiver sido repetido a partir da URL do fork.
-2. **A [R7](gates.md#r7) avisa, em vez de reprovar, num clone raso.** Com
+1. **A [R7](gates.md#r7) avisa, em vez de reprovar, num clone raso.** Com
    `git rev-parse --is-shallow-repository` = `true`, os hashes do [registro de incidentes](incidentes.md)
    não estão todos na cópia; a R7 confere só o formato (linha de commit, tabela, formato do hash) e
    imprime "clone raso: registro de incidentes não conferido; `git fetch --unshallow` para conferir" no
@@ -29,20 +21,20 @@ ponta a ponta estão em [validacao-final.md](validacao-final.md).
    avaliador), sem que o código tenha problema; avisar deixa o registro sem conferência nesse clone.
    · **Decisão esperada:** manter o aviso, ou reprovar (violação `R7 docs/incidentes.md` "clone
    raso") e exigir histórico completo.
-3. **O exemplo de violação da R7 edita um arquivo versionado.** A spec 09 diz que todo exemplo cria
+2. **O exemplo de violação da R7 edita um arquivo versionado.** A spec 09 diz que todo exemplo cria
    arquivo novo e nunca edita arquivo versionado, mas a R7 só lê `docs/incidentes.md`, que já existe:
    não há arquivo novo que a viole. O exemplo é um `.acrescimo` que `./scripts/violacao.sh R7 aplicar`
    põe no fim do registro; o `desfazer` corta exatamente esses bytes, e só se o arquivo ainda termina
    com eles (se foi editado depois, avisa e não mexe). O `git status` volta ao que era, como nos outros.
    · Alternativa seria a R7 ler também outro arquivo só para o exemplo, o que muda a regra por causa do
    exemplo. · **Decisão esperada:** aceitar a exceção, ou trocar o mecanismo do exemplo.
-4. **Tipos fracos no front escapam do teste de contrato.** `Stats.byStatus`, `byCategory` e
+3. **Tipos fracos no front escapam do teste de contrato.** `Stats.byStatus`, `byCategory` e
    `byPriority` (`web/src/api/stats.ts`) são `Record<string, number>`, e `Reply.author.role`
    (`web/src/api/tickets.ts`) é `string`: o [teste de contrato do
    front](ambiente.md#teste-de-contrato-do-front) só confere o tipo dos valores e aceita qualquer
    papel. · Apertá-los (chaves conhecidas, união de literais como em `User.role`) é mudança de tipo
    no front, fora do escopo da tarefa 24. · **Decisão esperada:** aceitar, ou apertar os tipos.
-5. **Duas correções feitas na revalidação (tarefa 25).** A revalidação achou dois defeitos nos
+4. **Duas correções feitas na revalidação (tarefa 25).** A revalidação achou dois defeitos nos
    scripts e os corrigiu, decidindo a forma sem consulta prévia:
    - `./scripts/gates.sh` com Node antigo (18, o do sistema) ou com o shim do asdf sem a versão
      instalada instalava as dependências e listava 13 "violações" (vitest, knip e dependency-cruiser

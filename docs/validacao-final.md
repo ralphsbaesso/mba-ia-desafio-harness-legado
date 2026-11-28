@@ -5,11 +5,10 @@ Os onze passos do fluxo do avaliador (`ENUNCIADO.md`, "Fluxo do avaliador"), com
 21, a [spec 22](specs/22-revalidacao-e-publicacao.md) pediu os cenários que tinham ficado de fora e
 os passos do fluxo de novo: ver [Revalidação depois dos ajustes](#revalidação-depois-dos-ajustes).
 
-> **De onde veio o clone.** Os clones desta validação vieram do repositório **local**, não do fork
-> público. Em 2026-11-28, o fork ainda está em `e515681` (o commit inicial do repositório base) e não
-> tem nenhum dos commits validados aqui: até o envio, quem clona o fork recebe só o legado. Ver
-> [pontos-em-aberto.md](pontos-em-aberto.md#pendente-de-decisão), item 1 (Publicação) e a seção 5a abaixo.
-> Depois do envio, convém repetir o passo 1 a partir da URL do fork.
+> **De onde veio o clone.** As rodadas de validação e a revalidação usaram clones do repositório
+> **local**. O envio ao fork foi feito em 2026-11-28 (`git push origin main`, de `e515681` a
+> `1e5a943`, sem reescrever histórico), e a conferência a partir da URL do fork está em
+> [Conferência a partir do fork](#conferência-a-partir-do-fork).
 
 ## Como foi feito
 
@@ -53,7 +52,7 @@ os passos do fluxo de novo: ver [Revalidação depois dos ajustes](#revalidaçã
 | 11 | `ls -d` das pastas e entradas fixas | `dd253fd` | passou |
 | 3a | Hash de cada incidente com `git cat-file -e` e `git show --stat` no clone | `dd253fd` e `1a5e60d` | passou |
 | 3b | `git status --porcelain` vazio depois da subida, dos gates e da derrubada | `dd253fd` e `1a5e60d` | passou |
-| 5a | Publicação: o que falta enviar ao fork | repositório principal | registrado (nada enviado; decisão do dono) |
+| 5a | Publicação: o que falta enviar ao fork | repositório principal | registrado; envio feito depois, ver [Conferência a partir do fork](#conferência-a-partir-do-fork) |
 | extra | Subida com 4000 e 5173 ocupadas por outro processo | `1a5e60d` | passou |
 
 ## Passo a passo
@@ -287,7 +286,8 @@ arquivo que a entrada diz.
   commits distintos: `0282d08`, `13de6c1`, `27a8b3e`, `4aac6ab`, `5e60eaf`, `86417c7`, `a7a723e`,
   `a7bd072`, `da53319`) existem, estão na `main` e o `--stat` lista o arquivo-chave de cada uma. A I-22,
   escrita depois, cita `1a5e60d`, cujo `git show --stat` lista `scripts/up.sh` (conferido no
-  repositório principal). Nenhum desses commits está no fork: ver 5a.
+  repositório principal). Na época nenhum desses commits estava no fork (ver 5a); depois do envio, a R7
+  conferiu no clone do fork as 30 entradas do registro (ver [Conferência a partir do fork](#conferência-a-partir-do-fork)).
 
 ### 3b. `git status --porcelain` — passou
 
@@ -297,16 +297,18 @@ testes do hook, da caixa-preta da própria cópia, da derrubada e do `--purge` (
 na `copia-b` depois dos testes do hook e das duas derrubadas; vazio no clone do teste de porta ocupada
 depois do `--purge`.
 
-### 5a. Publicação — registrado, nada enviado
+### 5a. Publicação — registrado; envio feito depois
 
 - **Comandos (no repositório principal, em 2026-11-28, antes do commit desta tarefa):**
   `git status --short --branch` → `## main...origin/main [à frente N]`, sem pendência de commit além
   dos arquivos desta tarefa; `git log origin/main..HEAD --oneline` → todos os commits do harness, de
   `0282d08` a `1a5e60d`; `git ls-remote origin main` → `e515681`, o commit inicial do repositório base.
-- **Leitura:** o fork público não tem nada deste trabalho. A validação não faz `git push`: o envio é
-  decisão do dono ([pontos-em-aberto.md](pontos-em-aberto.md#pendente-de-decisão), item 1).
-- **Critério final:** depois do envio, `git log origin/main..HEAD` vazio, e o passo 1 repetido a partir
-  da URL do fork.
+- **Leitura, na época:** o fork público não tinha nada deste trabalho. A validação não fez
+  `git push`: o envio era decisão do dono.
+- **Depois:** o dono autorizou o envio ([spec 22](specs/22-revalidacao-e-publicacao.md), requisito 3),
+  feito em 2026-11-28 com `git push origin main` (`e515681..1e5a943`, sem `--force`); em seguida,
+  `git log origin/main..HEAD` vazio. O passo 1 e os gates repetidos a partir da URL do fork estão em
+  [Conferência a partir do fork](#conferência-a-partir-do-fork).
 
 ### Extra. Portas 4000 e 5173 ocupadas por outro processo — passou
 
@@ -357,7 +359,8 @@ contrato do front). Ambiente: Linux, Docker, Node 22.23.5 do asdf (salvo no cen�
   commit de trabalho feito **no clone** com as correções desta tarefa aplicadas
   (`scripts/lib/comum.sh`, `scripts/gates.sh`, `scripts/up.sh`, `scripts/gates/coletores.test.mjs`,
   `AGENTS.md` e documentos). Esse commit só existiu nos clones; o conteúdo dele é o do commit da
-  tarefa 25. Na tabela, "`12b66c0` + correções".
+  tarefa 25. As correções foram publicadas em `37673ba` e conferidas no clone do fork (ver
+  [Conferência a partir do fork](#conferência-a-partir-do-fork)). Na tabela, "`12b66c0` + correções".
 - **Marcadores:** `<revalidação>` é a pasta temporária (já apagada); `<hooks-terceiros>` é a pasta
   do hook "de terceiros" do cenário B; `<API>` e `<Front>` são os endereços que cada subida
   imprimiu.
@@ -544,6 +547,39 @@ nos clones dos cenários A, B e C, todos com código 0; `git worktree remove ../
 `docker volume ls --filter name=balcao-` só com o volume da pasta de desenvolvimento
 (`balcao-mba-ia-desafio-harness-legado-06d22fcc48_pgdata`); nenhum processo com a pasta da
 revalidação; portas 4000, 4001, 5173 e 5174 livres. Containers de outros projetos não foram tocados.
+
+## Conferência a partir do fork
+
+Pedida pela [spec 22](specs/22-revalidacao-e-publicacao.md), requisitos 4 e 5, depois do envio
+(2026-11-28: `git push origin main`, `e515681..1e5a943`; no repositório principal,
+`git log origin/main..HEAD` vazio). Clones novos da **URL do fork**, não do repositório local.
+
+- **Clone:** `git clone https://github.com/ralphsbaesso/mba-ia-desafio-harness-legado.git copia` numa
+  pasta temporária vazia (`<fork>`); `git rev-parse --short HEAD` → `1e5a943`. Identidade do Git
+  configurada no clone (`git config user.name` e `user.email`), como o aviso da subida manda.
+- **Marcadores:** `<fork>` é a pasta temporária (já apagada); `<API>` = `http://localhost:4000`, a
+  linha `API:` da subida.
+
+| O que confere | Comando | Evidência | Resultado |
+|---|---|---|---|
+| Passo 1: subida duas vezes | `./scripts/up.sh` (duas vezes) | código 0 em 20 s (`seed ok`) e código 0 em 10 s ("seed já aplicada"); `git status --porcelain` vazio | passou |
+| Passo 1: login do cliente | `POST <API>/api/auth/login` com `cliente@balcao.dev` / `Cliente@123` | 200, `token` e `role: customer` | passou |
+| Gates e hashes do registro | `./scripts/gates.sh` | código 0, `gates ok (15 verificações, nenhuma violação)`: a R7 conferiu no clone do fork as 30 entradas de [incidentes.md](incidentes.md) (hash existe, é ancestral de `HEAD`, altera o arquivo-chave). À parte, `git cat-file -e <hash>^{commit}` sem erro para `01d297f`, `0282d08` e `12b66c0` | passou |
+| Correção da fase A: Node antigo | `./scripts/gates.sh` com o Node 18 do sistema à frente do `PATH`, sem asdf | `erro: Node.js >= 22 é necessário; \`node -v\` respondeu: v18.19.1`, "Nenhuma verificação rodou (código 4)", código 4 | passou |
+| Kit dos gates | `bash kit-gates/verificar.sh . "./scripts/gates.sh"` | código 0, `barrada: 19`, "todas as violacoes foram barradas" | passou |
+| Caixa-preta do próprio clone | `cd blackbox && npm ci && API_URL=<API> npm test` | `Test Files 8 passed (8)`, `Tests 51 passed (51)`, código 0 | passou |
+| Teste de contrato do front | `API_URL=<API> node scripts/contrato-front/contrato-front.mjs` | código 0 | passou |
+| Hook | commit do erro de tipo do enunciado (passo 7) | código 1, `G1 api/src/services/teste-hook.ts`, "COMMIT NÃO FEITO"; `HEAD` continua em `1e5a943`; `git status --porcelain` vazio depois do `reset` | passou |
+| Derrubada | `./scripts/down.sh --purge` | código 0, container removido, volume apagado ("conferido"), `.balcao/` apagada | passou |
+| Clone raso do fork | `git clone --depth 1 <URL do fork> raso`; `./scripts/gates.sh` | `--is-shallow-repository` → `true`, `HEAD` `1e5a943`; código 0, aviso "R7 docs/incidentes.md clone raso: registro de incidentes não conferido; `git fetch --unshallow` para conferir" e `gates ok (15 verificações, nenhuma violação; 1 aviso(s) acima)` | passou |
+
+- **Correções da fase A no commit publicado:** validadas na revalidação como "`12b66c0` +
+  correções" (só nos clones), foram publicadas em `37673ba`; no clone do fork, a recusa com código 4
+  saiu como na revalidação. O aviso de `core.hooksPath` global não foi repetido aqui (o clone não
+  tinha configuração global de hooks); o `scripts/up.sh` publicado é o mesmo exercitado no cenário B.
+- **Limpeza:** `--purge` na cópia, as duas pastas (`copia` e `raso`) e o log do `kit-gates` apagados;
+  `docker ps -a --filter name=balcao-` vazio; `docker volume ls --filter name=balcao-` só com o volume
+  da pasta de desenvolvimento; nenhum processo com a pasta `<fork>`.
 
 ## Apêndice: violações escritas à mão
 
