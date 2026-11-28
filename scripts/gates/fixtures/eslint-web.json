@@ -1,0 +1,105 @@
+[
+ {
+  "filePath": "/repo/web/src/main.tsx",
+  "messages": [],
+  "suppressedMessages": [],
+  "errorCount": 0,
+  "fatalErrorCount": 0,
+  "warningCount": 0,
+  "fixableErrorCount": 0,
+  "fixableWarningCount": 0,
+  "usedDeprecatedRules": []
+ },
+ {
+  "filePath": "/repo/web/src/zz-lint.tsx",
+  "messages": [
+   {
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": 2,
+    "message": "'useState' is defined but never used.",
+    "line": 1,
+    "column": 10,
+    "messageId": "unusedVar",
+    "endLine": 1,
+    "endColumn": 18
+   },
+   {
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": 2,
+    "message": "'a' is defined but never used. Allowed unused args must match /^_/u.",
+    "line": 2,
+    "column": 19,
+    "messageId": "unusedVar",
+    "endLine": 2,
+    "endColumn": 20
+   },
+   {
+    "ruleId": "@typescript-eslint/no-explicit-any",
+    "severity": 2,
+    "message": "Unexpected any. Specify a different type.",
+    "line": 2,
+    "column": 62,
+    "messageId": "unexpectedAny",
+    "endLine": 2,
+    "endColumn": 65
+   },
+   {
+    "ruleId": "@typescript-eslint/no-explicit-any",
+    "severity": 2,
+    "message": "Unexpected any. Specify a different type.",
+    "line": 2,
+    "column": 73,
+    "messageId": "unexpectedAny",
+    "endLine": 2,
+    "endColumn": 76
+   },
+   {
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": 2,
+    "message": "'e' is defined but never used.",
+    "line": 2,
+    "column": 86,
+    "messageId": "unusedVar",
+    "endLine": 2,
+    "endColumn": 87
+   },
+   {
+    "ruleId": "@typescript-eslint/no-unused-vars",
+    "severity": 2,
+    "message": "'v' is assigned a value but never used.",
+    "line": 2,
+    "column": 97,
+    "messageId": "unusedVar",
+    "endLine": 2,
+    "endColumn": 98
+   }
+  ],
+  "suppressedMessages": [],
+  "errorCount": 6,
+  "fatalErrorCount": 0,
+  "warningCount": 0,
+  "fixableErrorCount": 0,
+  "fixableWarningCount": 0,
+  "usedDeprecatedRules": []
+ },
+ {
+  "filePath": "/repo/web/src/zz-quebrado.ts",
+  "messages": [
+   {
+    "ruleId": null,
+    "fatal": true,
+    "severity": 2,
+    "message": "Parsing error: Expression expected.",
+    "line": 1,
+    "column": 18
+   }
+  ],
+  "suppressedMessages": [],
+  "errorCount": 1,
+  "fatalErrorCount": 1,
+  "warningCount": 0,
+  "fixableErrorCount": 0,
+  "fixableWarningCount": 0,
+  "usedDeprecatedRules": []
+ }
+]

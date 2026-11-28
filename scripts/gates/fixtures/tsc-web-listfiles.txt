@@ -1,0 +1,7 @@
+src/ZzErro.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+/repo/web/node_modules/typescript/lib/lib.es5.d.ts
+/repo/web/node_modules/typescript/lib/lib.es2015.d.ts
+/repo/web/node_modules/typescript/lib/lib.es2016.d.ts
+/repo/web/src/ZzErro.ts
+/repo/web/src/config/index.ts
+/repo/web/src/main.tsx

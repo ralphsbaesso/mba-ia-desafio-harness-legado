@@ -1,0 +1,94 @@
+{
+ "numTotalTestSuites": 14,
+ "numPassedTestSuites": 12,
+ "numFailedTestSuites": 2,
+ "numPendingTestSuites": 0,
+ "numTotalTests": 45,
+ "numPassedTests": 44,
+ "numFailedTests": 1,
+ "numPendingTests": 0,
+ "numTodoTests": 0,
+ "snapshot": {
+  "added": 0,
+  "failure": false,
+  "filesAdded": 0,
+  "filesRemoved": 0,
+  "filesRemovedList": [],
+  "filesUnmatched": 0,
+  "filesUpdated": 0,
+  "matched": 0,
+  "total": 0,
+  "unchecked": 0,
+  "uncheckedKeysByFile": [],
+  "unmatched": 0,
+  "updated": 0,
+  "didUpdate": false
+ },
+ "startTime": 1795843373096,
+ "success": false,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "loadConfig"
+     ],
+     "fullName": "loadConfig só com DATABASE_URL usa todos os padrões de hoje",
+     "status": "passed",
+     "title": "só com DATABASE_URL usa todos os padrões de hoje",
+     "duration": 2.6528080000000074,
+     "failureMessages": [],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    }
+   ],
+   "startTime": 1795843373226,
+   "endTime": 1795843373232.1545,
+   "status": "passed",
+   "message": "",
+   "name": "/repo/api/src/config/env.test.ts"
+  },
+  {
+   "assertionResults": [],
+   "startTime": 1795843373096,
+   "endTime": 1795843373096,
+   "status": "failed",
+   "message": "Cannot find module './nao-existe' imported from /repo/api/src/zz/nao-carrega.test.ts",
+   "name": "/repo/api/src/zz/nao-carrega.test.ts"
+  },
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [],
+     "fullName": "falha",
+     "status": "failed",
+     "title": "falha",
+     "duration": 4.2655149999999935,
+     "failureMessages": [
+      "AssertionError: expected 1 to be 2 // Object.is equality\n    at /repo/api/src/zz/quebra.test.ts:2:31"
+     ],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "passa",
+     "status": "passed",
+     "title": "passa",
+     "duration": 0.1664389999999969,
+     "failureMessages": [],
+     "meta": {},
+     "tags": [],
+     "benchmarks": []
+    }
+   ],
+   "startTime": 1795843373191,
+   "endTime": 1795843373196.1665,
+   "status": "failed",
+   "message": "",
+   "name": "/repo/api/src/zz/quebra.test.ts"
+  }
+ ]
+}

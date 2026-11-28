@@ -8,8 +8,8 @@
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "src/**/.*", "src/**/.*/**/*"]
 }

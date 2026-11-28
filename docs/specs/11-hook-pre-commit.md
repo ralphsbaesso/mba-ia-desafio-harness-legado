@@ -7,7 +7,7 @@ Todo commit passa pelos gates de tipo e de lint antes de ser aceito, e isso fica
 ## Requisitos
 
 1. O hook é um arquivo versionado, `.githooks/pre-commit`, executável, em bash. Sem dependência nova (sem husky).
-2. Ele roda `./scripts/gates.sh --rapido` (G1 e G2, em `api/` e `web/`) e bloqueia o commit quando o comando sai com código diferente de zero. O próprio `.githooks/pre-commit` diz, em comentário e na mensagem que imprime, o que roda: G1, tipos (`tsc`), e G2, lint (ESLint), em `api/` e `web/`. Quem abre o arquivo para conferir a configuração do hook vê tipo e lint sem precisar seguir para outro script.
+2. Ele roda `./scripts/gates.sh --rapido` (tipos e lint em `api/` e `web/`: G1, G2 e as regras que o mesmo lint acusa, G5, R1 e R2) e bloqueia o commit quando o comando sai com código diferente de zero. O próprio `.githooks/pre-commit` diz, em comentário e na mensagem que imprime, o que roda: G1, tipos (`tsc`), e G2, lint (ESLint), em `api/` e `web/`. Quem abre o arquivo para conferir a configuração do hook vê tipo e lint sem precisar seguir para outro script.
 3. A ativação é `git config core.hooksPath .githooks`, feita pelo `./scripts/up.sh` (spec 04) a cada subida. Como a configuração é do repositório, ela vale para todas as worktrees, e o caminho relativo resolve para o `.githooks/` da worktree em que o commit acontece.
 4. O hook verifica o projeto inteiro (não só os arquivos em stage): um erro de tipo num arquivo novo, mesmo isolado, bloqueia.
 5. Quando bloqueia, a saída traz o detalhe de cada violação (linha e mensagem da ferramenta), termina com a lista da spec 06 e uma linha dizendo como rodar os gates completos.

@@ -1,0 +1,1 @@
+error TS18003: No inputs were found in config file '/repo/api/tsconfig.dts.json'. Specified 'include' paths were '["src/**/*.d.ts","src/**/.*/**/*.d.ts","prisma/**/*.d.ts","test/**/*.d.ts"]' and 'exclude' paths were '["/repo/api/dist"]'.

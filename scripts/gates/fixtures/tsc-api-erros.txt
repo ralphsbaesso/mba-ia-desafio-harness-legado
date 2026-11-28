@@ -1,0 +1,3 @@
+src/zz/erro.ts(1,14): error TS2322: Type 'string' is not assignable to type 'number'.
+src/zz/erro.ts(2,40): error TS2322: Type 'string' is not assignable to type 'number'.
+src/zz/outro.ts(1,19): error TS2307: Cannot find module './nao-existe' or its corresponding type declarations.

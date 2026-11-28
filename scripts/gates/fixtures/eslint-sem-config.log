@@ -1,0 +1,6 @@
+
+Oops! Something went wrong! :(
+
+ESLint: 10.15.0
+
+Error: ENOENT: no such file or directory, stat '/repo/web/nao-existe.mjs'

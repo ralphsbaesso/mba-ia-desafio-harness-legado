@@ -1,0 +1,45 @@
+// Lint do front (gate G2, e a parte de G1 que o tsc não vê: diretivas @ts-*). Nada de estilo.
+// Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
+// Cobre a pasta inteira (src/, vite.config.ts e esta config); nenhum arquivo de src/ é ignorado
+// (scripts/gates confere: arquivo de src/ fora do lint vira G2).
+// O mapa regra -> ID dos gates fica em scripts/gates/regras-eslint.mjs: regra nova aqui precisa de entrada lá.
+import tseslint from 'typescript-eslint'
+
+export default [
+  { ignores: ['dist/**'] },
+  {
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    languageOptions: {
+      parser: tseslint.parser,
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      // JSX automático (tsconfig "jsx": "react-jsx"): um `import React` sem uso é import sem uso.
+      parserOptions: { jsxPragma: null },
+    },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    // Comentário de configuração (eslint-disable, /* eslint ... */) é ignorado: não esconde
+    // violação. O próprio comentário vira aviso, e warning conta (--max-warnings 0).
+    linterOptions: { noInlineConfig: true },
+    rules: {
+      // G2: variável, import, parâmetro (todos) e erro de catch sem uso. Única exceção: parâmetro
+      // iniciado por "_", para assinatura imposta por framework.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          vars: 'all',
+          args: 'all',
+          argsIgnorePattern: '^_',
+          caughtErrors: 'all',
+          ignoreRestSiblings: false,
+        },
+      ],
+      // G2: any explícito em qualquer posição (parâmetro, retorno, `as any`, genérico, rest).
+      '@typescript-eslint/no-explicit-any': ['error', { ignoreRestArgs: false }],
+      // G1: @ts-ignore, @ts-nocheck e @ts-expect-error escondem erro de tipo; proibidos sem exceção.
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        { 'ts-ignore': true, 'ts-nocheck': true, 'ts-expect-error': true, 'ts-check': false },
+      ],
+    },
+  },
+]
