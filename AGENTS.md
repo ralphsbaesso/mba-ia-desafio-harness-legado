@@ -12,6 +12,8 @@ triagem em `api/src/jobs/`, front (React + Vite) em `web/`. Pede Git, Docker e N
   Depois da primeira subida, o endereço da API se relê com `node scripts/lib/ambiente.mjs obter API_URL`.
 - Derrubar: `./scripts/down.sh` (preserva banco, anexos e portas); `./scripts/down.sh --purge` apaga tudo.
 - Contas da seed: `admin@balcao.dev` / `Admin@123`, `agente@balcao.dev` / `Agente@123`, `cliente@balcao.dev` / `Cliente@123`.
+- O shell da ferramenta pode ser zsh: glob vai entre aspas (`grep --include='*.ts'`; sem elas, "no matches found"),
+  e laço, `PIPESTATUS` e divisão de palavras (`for x in $V`, `$E cmd`) só dentro de `bash -c '...; echo codigo=$?'`.
 
 ## Gates
 
