@@ -13,14 +13,14 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    fica (sem `--purge`). · Sem o registro não há como conferir quem é da cópia, e a spec 05 proíbe
    procurar processo por nome ou porta. · **Decisão esperada:** aceitar a limitação, ou guardar o
    registro dos processos fora de `.balcao/`.
-2. **Janelas de corrida e processo zumbi, aceitos por enquanto.** (a) Sem `.balcao/`, a derrubada não
-   pega a trava (pegá-la criaria a pasta apagada): uma subida simultânea corre com a remoção do
-   container, e dois `down.sh --purge` cruzados deixam uma `.balcao/` vazia; repetir resolve. (b) Um
-   sinal entre o `spawn` e a gravação do registro (milissegundos, em `scripts/lib/processo.mjs
-   iniciar`) deixa um processo sem registro. (c) Sem init que recolha órfãos (container sem
-   `--init`), um zumbi conta como grupo vivo e o encerramento falha após o SIGKILL. · Raros ou fora do
-   uso normal. · **Decisão esperada:** aceitar, ou fechar (b) fazendo o lançador ignorar SIGINT até
-   gravar e (c) tratando zumbi como morto.
+2. **Derrubada sem `.balcao/` corre com outra execução: limite aceito pelo dono.** Sem `.balcao/`,
+   a derrubada não pega a trava (pegá-la criaria a pasta apagada): uma subida simultânea corre com a
+   remoção do container, e dois `down.sh --purge` cruzados deixam uma `.balcao/` vazia; repetir
+   resolve. · Raro e fora do uso normal. · **Decisão:** aceito pelo dono como limite. As antigas
+   partes (b), sinal entre o `spawn` e a gravação do registro, e (c), zumbi contado como vivo, foram
+   tratadas no lançador `scripts/lib/processo.mjs` pela spec 16. Também limite aceito, por não haver
+   como tratar: SIGKILL no lançador ou queda da máquina nessa janela deixa o grupo sem registro, e um
+   filho que saiu do grupo (`setsid`/`setpgid` próprio) fica fora do alcance de `parar`.
 3. **Seed com o admin apagado e as outras contas mantidas** esbarra na unicidade; a subida falha e
    sugere `./scripts/down.sh --purge`. · "Seed já aplicada" é definida pela existência do admin. ·
    **Decisão esperada:** aceitar, ou tornar a seed idempotente por conta.

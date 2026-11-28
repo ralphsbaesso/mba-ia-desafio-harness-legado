@@ -6,8 +6,9 @@
 // que tem o mesmo formato em Linux e macOS (sem /proc).
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { setTimeout as esperar } from 'node:timers/promises'
+import { setImmediate as proximaVolta, setTimeout as esperar } from 'node:timers/promises'
 import { ehPrincipal, lerOpcoes, rodarCli, inteiro, ErroDeUso } from './cli.mjs'
 import { lerAmbiente } from './ambiente.mjs'
 import { descreverCopia } from './identidade.mjs'
@@ -17,6 +18,8 @@ const PRAZO_KILL_MS = 5_000
 // O lstart do Linux é derivado do relógio de boot e pode oscilar 1 s após ajuste de NTP ou suspensão.
 const TOLERANCIA_INICIO_MS = 2_000
 const LINHAS_DE_LOG = 40
+// Sinais que, do início de iniciar até o fim da limpeza, só são anotados (ver iniciar).
+const SINAIS_ADIADOS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']
 
 export class ErroRegistro extends Error {}
 export class ProcessoSaiu extends Error {
@@ -24,6 +27,12 @@ export class ProcessoSaiu extends Error {
     super(mensagem)
     this.log = log
     this.deslocamento = deslocamento
+  }
+}
+export class InterrompidoPorSinal extends Error {
+  constructor(mensagem, sinal) {
+    super(mensagem)
+    this.sinal = sinal
   }
 }
 
@@ -50,21 +59,55 @@ export function mesmoHorario(a, b) {
   return Math.abs(ta - tb) <= TOLERANCIA_INICIO_MS
 }
 
+// Estado (coluna STAT) do processo; null = o PID não existe. Falha do próprio ps é erro.
+export function estadoDoProcesso(pid) {
+  const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', LANG: 'C' } })
+  if (r.error) throw new Error(`\`ps\` indisponível para ler o estado do PID ${pid}: ${r.error.message}`)
+  const saida = r.stdout.trim()
+  if (r.status === 0 && saida) return saida
+  if (r.status === 1 && !saida) return null
+  throw new Error(`\`ps\` falhou ao ler o estado do PID ${pid} (saída ${r.status}): ${r.stderr.trim()}`)
+}
+
+const ehZumbi = (estado) => estado.startsWith('Z')
+
+// Estados (coluna STAT) dos membros do grupo, a partir da saída de `ps -A -o pgid=,stat=`.
+export function estadosNaSaidaDoPs(saida, pgid) {
+  const estados = []
+  for (const linha of saida.split('\n')) {
+    const [grupo, estado] = linha.trim().split(/\s+/)
+    if (estado && Number(grupo) === pgid) estados.push(estado)
+  }
+  return estados
+}
+
+// `-A -o pgid=,stat=` vale igual em Linux e macOS (o `-g` não: no Linux é sessão). Falha do ps é erro.
+export function estadosDoGrupo(pgid) {
+  const r = spawnSync('ps', ['-A', '-o', 'pgid=,stat='], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', LANG: 'C' } })
+  if (r.error) throw new Error(`\`ps\` indisponível para ler os estados do grupo ${pgid}: ${r.error.message}`)
+  if (r.status !== 0) throw new Error(`\`ps\` falhou ao ler os estados do grupo ${pgid} (saída ${r.status}): ${r.stderr.trim()}`)
+  return estadosNaSaidaDoPs(r.stdout, pgid)
+}
+
 // Dependências do sistema, trocáveis nos testes.
 export const sistemaPadrao = {
   horario: horarioDeInicio,
+  estado: estadoDoProcesso,
+  estados: estadosDoGrupo,
   kill: (alvo, sinal) => process.kill(alvo, sinal),
 }
 
-function grupoVivo(pgid, sistema) {
+// Zumbi (STAT começando com Z) já terminou: só espera o pai recolhê-lo, e sem init que recolha
+// órfãos (container sem --init) isso pode nunca acontecer. Não conta como vivo, nem membro nem líder.
+export function grupoVivo(pgid, sistema = sistemaPadrao) {
   try {
     sistema.kill(-pgid, 0)
-    return true
   } catch (err) {
     if (err.code === 'ESRCH') return false
     if (err.code === 'EPERM') return true // há membro, mas de outro usuário
     throw err
   }
+  return sistema.estados(pgid).some((estado) => !ehZumbi(estado))
 }
 
 function sinalizarGrupo(pgid, sinal, sistema) {
@@ -117,11 +160,18 @@ function removerRegistro(estado, nome) {
   fs.rmSync(arquivoRegistro(estado, nome), { force: true })
 }
 
-// Vivo = o líder registrado ainda existe e é o mesmo processo (mesmo horário de início).
-export function estaVivo(registro, sistema = sistemaPadrao) {
-  if (!registro) return false
+// 'vivo': o líder registrado existe, é o mesmo processo (mesmo horário de início) e não é zumbi.
+// 'morto': não existe ou é zumbi (filhos ainda podem estar no grupo). 'alheio': PID reutilizado.
+function situacaoDoLider(registro, sistema) {
   const atual = sistema.horario(registro.pid)
-  return atual !== null && mesmoHorario(atual, registro.inicio)
+  if (atual === null) return 'morto'
+  if (!mesmoHorario(atual, registro.inicio)) return 'alheio'
+  const estado = sistema.estado(registro.pid)
+  return estado === null || ehZumbi(estado) ? 'morto' : 'vivo'
+}
+
+export function estaVivo(registro, sistema = sistemaPadrao) {
+  return Boolean(registro) && situacaoDoLider(registro, sistema) === 'vivo'
 }
 
 export function trechoDoLog(log, deslocamento, linhas = LINHAS_DE_LOG) {
@@ -138,23 +188,83 @@ export function trechoDoLog(log, deslocamento, linhas = LINHAS_DE_LOG) {
   return trecho.split('\n').slice(-linhas).join('\n')
 }
 
-export async function iniciar({
-  estado,
-  nome,
-  comando,
-  args = [],
-  cwd = process.cwd(),
-  env = process.env,
-  aguardarMs = 0,
-  sistema = sistemaPadrao,
-}) {
+// Gravação atômica do registro (temporário + rename). É parâmetro de iniciar para os testes.
+export function gravarRegistroPadrao(estado, nome, registro) {
+  const temporario = `${arquivoRegistro(estado, nome)}.${process.pid}.tmp`
+  try {
+    fs.writeFileSync(temporario, JSON.stringify(registro, null, 2) + '\n')
+    fs.renameSync(temporario, arquivoRegistro(estado, nome))
+  } catch (err) {
+    fs.rmSync(temporario, { force: true })
+    throw err
+  }
+}
+
+// O Node entrega o sinal no laço de eventos: só depois de um poll completo o tratador é chamado.
+// Remover o tratador antes disso descartaria um sinal já recebido. Duas voltas garantem um poll
+// qualquer que seja a fase em que se está. Os testes "sincrono" e "antes do spawn" falham sem
+// nenhuma volta; a segunda é defesa (vindo da fase de poll) sem teste que a distinga da primeira.
+async function entregarSinaisPendentes() {
+  await proximaVolta()
+  await proximaVolta()
+}
+
+export async function iniciar(opcoes) {
+  // SIGINT/SIGTERM/SIGHUP/SIGQUIT entre o spawn e a gravação do registro matariam este processo
+  // deixando o grupo novo sem registro, fora do alcance de qualquer parar. Do início até o fim da
+  // limpeza, o sinal só é anotado (vale o primeiro; os seguintes são ignorados). Antes do spawn,
+  // nada é lançado; depois, gravado o registro, o grupo é encerrado. Nos dois casos iniciar falha
+  // com InterrompidoPorSinal.
+  let recebido = null
+  const anotar = (sinal) => {
+    recebido ??= sinal
+  }
+  const { estado, nome, sistema = sistemaPadrao } = opcoes
+  for (const sinal of SINAIS_ADIADOS) process.on(sinal, anotar)
+  let registro, saiu
+  try {
+    ;({ registro, saiu } = await lancarERegistrar(opcoes, async () => {
+      await entregarSinaisPendentes()
+      return recebido
+    }))
+    if (!registro) throw new InterrompidoPorSinal(`"${nome}" não iniciado: ${recebido} recebido antes do lançamento`, recebido)
+    await entregarSinaisPendentes()
+    if (recebido) {
+      try {
+        await parar(estado, nome, { sistema })
+      } catch (err) {
+        throw new Error(`"${nome}" (PID ${registro.pid}) interrompido por ${recebido} ao iniciar e não encerrado: ${err.message}`)
+      }
+      throw new InterrompidoPorSinal(`"${nome}" interrompido por ${recebido} ao iniciar; grupo (PID ${registro.pid}) encerrado e registro removido`, recebido)
+    }
+  } finally {
+    for (const sinal of SINAIS_ADIADOS) process.off(sinal, anotar)
+  }
+  if (opcoes.aguardarMs > 0) {
+    const { aguardarMs } = opcoes
+    const morreu = await Promise.race([saiu.then(() => true), esperar(aguardarMs).then(() => false)])
+    if (morreu) {
+      await parar(estado, nome, { sistema })
+      throw new ProcessoSaiu(`"${nome}" saiu antes de ${aguardarMs / 1000} s`, { log: registro.log, deslocamento: registro.deslocamentoLog })
+    }
+  }
+  return registro
+}
+
+// sinalAntesDoSpawn: resolve com o sinal recebido até ali (ou null); com sinal, nada é lançado e
+// a resposta é { registro: null }.
+async function lancarERegistrar(
+  { estado, nome, comando, args = [], cwd = process.cwd(), env = process.env, sistema = sistemaPadrao, gravarRegistro = gravarRegistroPadrao },
+  sinalAntesDoSpawn,
+) {
   validarNome(nome)
   const anterior = lerRegistro(estado, nome)
   if (anterior) {
-    const atual = sistema.horario(anterior.pid)
-    const noAr = atual === null ? grupoVivo(anterior.pid, sistema) : mesmoHorario(atual, anterior.inicio)
+    const lider = situacaoDoLider(anterior, sistema)
+    const noAr = lider === 'vivo' || (lider === 'morto' && grupoVivo(anterior.pid, sistema))
     if (noAr) throw new Error(`"${nome}" já está no ar (PID ${anterior.pid}); encerre antes de iniciar de novo`)
   }
+  if (await sinalAntesDoSpawn()) return { registro: null }
   fs.mkdirSync(dirRegistros(estado), { recursive: true })
   fs.mkdirSync(path.join(estado, 'logs'), { recursive: true })
   const log = path.join(estado, 'logs', `${nome}.log`)
@@ -191,25 +301,14 @@ export async function iniciar({
   }
 
   const registro = { nome, pid, inicio, comando: [comando, ...args], cwd, log, deslocamentoLog: deslocamento, iniciadoEm: new Date().toISOString() }
-  const temporario = `${arquivoRegistro(estado, nome)}.${process.pid}.tmp`
   try {
-    fs.writeFileSync(temporario, JSON.stringify(registro, null, 2) + '\n')
-    fs.renameSync(temporario, arquivoRegistro(estado, nome))
+    await gravarRegistro(estado, nome, registro)
   } catch (err) {
     // Sem registro ninguém mais alcança o grupo: não pode ficar vivo.
     sinalizarGrupo(pid, 'SIGKILL', sistema)
-    fs.rmSync(temporario, { force: true })
     throw new Error(`não foi possível gravar o registro de "${nome}" (PID ${pid}, encerrado): ${err.message}`)
   }
-
-  if (aguardarMs > 0) {
-    const morreu = await Promise.race([saiu.then(() => true), esperar(aguardarMs).then(() => false)])
-    if (morreu) {
-      await parar(estado, nome, { sistema })
-      throw new ProcessoSaiu(`"${nome}" saiu antes de ${aguardarMs / 1000} s`, { log, deslocamento })
-    }
-  }
-  return registro
+  return { registro, saiu }
 }
 
 async function esperarGrupoSair(pgid, prazoMs, sistema) {
@@ -228,19 +327,18 @@ export async function parar(estado, nome, { prazoMs = PRAZO_TERM_MS, sistema = s
   const registro = lerRegistro(estado, nome)
   if (!registro) return { nome, resultado: 'sem-registro' }
   const { pid } = registro
-  const atual = sistema.horario(pid)
-  if (atual !== null) {
-    if (!mesmoHorario(atual, registro.inicio)) {
-      // PID reutilizado por processo alheio. O grupo antigo não pode estar vivo: o sistema não
-      // reaproveita um PID enquanto ele ainda é id de grupo existente (POSIX).
-      removerRegistro(estado, nome)
-      return { nome, pid, resultado: 'alheio' }
-    }
-  } else if (!grupoVivo(pid, sistema)) {
+  const lider = situacaoDoLider(registro, sistema)
+  if (lider === 'alheio') {
+    // PID reutilizado por processo alheio. O grupo antigo não pode estar vivo: o sistema não
+    // reaproveita um PID enquanto ele ainda é id de grupo existente (POSIX).
+    removerRegistro(estado, nome)
+    return { nome, pid, resultado: 'alheio' }
+  }
+  if (lider === 'morto' && !grupoVivo(pid, sistema)) {
     removerRegistro(estado, nome)
     return { nome, pid, resultado: 'ja-parado' }
   }
-  // Líder vivo e conferido, ou líder morto com filhos ainda no grupo: encerra o grupo inteiro.
+  // Líder vivo e conferido, ou líder morto (ou zumbi) com filhos ainda no grupo: encerra o grupo.
   sinalizarGrupo(pid, 'SIGTERM', sistema)
   if (await esperarGrupoSair(pid, prazoMs, sistema)) {
     removerRegistro(estado, nome)
@@ -282,7 +380,9 @@ A cópia é a que contém o diretório atual, ou --dir. iniciar e parar pressup�
 tem a trava da cópia (scripts/lib/trava.mjs).
 Saída: 0 ok; 1 (vivo) não está vivo; 2 erro (uso inválido, registro inválido, ps indisponível,
 grupo que não morre; em parar, os demais são parados antes); 3 (iniciar) o processo saiu logo
-após iniciar ou dentro da janela de --aguardar: o fim do log desta execução vai para o stderr.`
+após iniciar ou dentro da janela de --aguardar: o fim do log desta execução vai para o stderr;
+128+N (iniciar) sinal N (SIGHUP 129, SIGINT 130, SIGQUIT 131, SIGTERM 143) chegou durante o
+lançamento: nada foi lançado, ou o grupo foi encerrado e o registro removido.`
 
 async function principal(args) {
   const { values, positionals } = lerOpcoes(args, {
@@ -318,6 +418,10 @@ async function principal(args) {
       console.error(`${registro.nome} iniciado (PID ${registro.pid}); log em ${registro.log}`)
       return 0
     } catch (err) {
+      if (err instanceof InterrompidoPorSinal) {
+        console.error(`erro: ${err.message}`)
+        return 128 + os.constants.signals[err.sinal]
+      }
       if (!(err instanceof ProcessoSaiu)) throw err
       console.error(`erro: ${err.message}. Fim do log (${err.log}):`)
       console.error(trechoDoLog(err.log, err.deslocamento))

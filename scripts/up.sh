@@ -31,9 +31,10 @@ ao_sair() {
   trap '' INT TERM HUP
   parar_progresso
   if [ "$codigo" -ne 0 ]; then
-    case $codigo in
-      129 | 130 | 143) aviso "" && aviso "Subida interrompida por sinal na etapa \"$ETAPA\"." ;;
-    esac
+    # 128+N: sinal recebido aqui (trap) ou repassado pelo lançador (iniciar).
+    if [ "$codigo" -ge 129 ] && [ "$codigo" -le 192 ]; then
+      aviso "" && aviso "Subida interrompida por sinal na etapa \"$ETAPA\"."
+    fi
     if [ "$PROCESSOS_DESTA_SUBIDA" = 1 ]; then
       aviso "Encerrando os processos que esta subida iniciou..."
       repetir 5 node "$LIB/processo.mjs" parar --todos >&2 ||
@@ -244,6 +245,12 @@ iniciar() {
     --aguardar "$JANELA_INICIO_S" -- "$@" >/dev/null 2>"$saida"
   st=$?
   [ "$st" -ne 0 ] || return 0
+  # >= 129 = 128+N: sinal no lançador (ele já encerrou o grupo ou nem lançou) ou lançador morto pelo
+  # sinal. O bash só roda o próprio trap se o filho morreu pelo sinal; aqui a interrupção vale sempre.
+  if [ "$st" -ge 129 ]; then
+    [ ! -s "$saida" ] || sed 's/^/    /' "$saida" >&2
+    exit "$st"
+  fi
   # 3 = saiu dentro da janela; o lançador já recolheu o grupo e pôs o fim do log em $saida.
   FALHA_LOG=$saida
   if [ "$st" -eq 3 ]; then
