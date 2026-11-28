@@ -5,7 +5,7 @@ import { createAuthRoutes } from './routes/auth'
 import { createTicketRoutes } from './routes/tickets'
 import { createAttachmentRoutes } from './routes/attachments'
 import { createStatsRoutes } from './routes/stats'
-import { createAuth } from './middlewares/auth'
+import { createAuth, UserExists } from './middlewares/auth'
 import { errorHandler, notFoundHandler } from './errors'
 import { AuthService } from '../services/auth-service'
 import { TicketService } from '../services/ticket-service'
@@ -17,6 +17,7 @@ import { StatsService } from '../services/stats-service'
 type AppDeps = {
   webOrigins: string[]
   jwtSecret: string
+  userExists: UserExists
   authService: AuthService
   ticketService: TicketService
   attachmentService: AttachmentService
@@ -27,7 +28,7 @@ type AppDeps = {
 
 export function createApp(deps: AppDeps) {
   const app = express()
-  const auth = createAuth(deps.jwtSecret)
+  const auth = createAuth(deps.jwtSecret, deps.userExists)
 
   // Uma origem só sai como string, para o cabeçalho de CORS ficar igual ao do legado.
   const origin = deps.webOrigins.length === 1 ? deps.webOrigins[0] : deps.webOrigins

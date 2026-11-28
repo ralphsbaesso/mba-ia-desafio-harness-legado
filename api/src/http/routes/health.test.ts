@@ -15,6 +15,7 @@ function appCom(healthService: HealthService) {
   return createApp({
     webOrigins: [],
     jwtSecret: 'segredo-de-teste',
+    userExists: async () => true,
     healthService,
     authService: {} as AuthService,
     ticketService: {} as TicketService,

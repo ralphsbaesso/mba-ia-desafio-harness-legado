@@ -48,6 +48,11 @@ export class AuthService {
     return serializeUser(user)
   }
 
+  // Conferida por requireAuth a cada requisição autenticada: o token de um usuário apagado deixa de valer.
+  async userExists(id: string) {
+    return (await this.users.findById(id)) !== null
+  }
+
   async getCurrentUser(id: string) {
     const user = await this.users.findById(id)
     if (!user) throw new DomainError('unauthorized', 'Usuário não encontrado')

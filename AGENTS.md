@@ -42,7 +42,8 @@ triagem em `api/src/jobs/`, front (React + Vite) em `web/`. Pede Git, Docker e N
 ## Contrato e processo
 
 - O que existe na API não muda (rotas, corpos, status, códigos de erro); acrescentar é permitido e fica
-  anotado em `docs/pontos-em-aberto.md`. O contrato é a caixa-preta (`blackbox/`, não se altera); com a cópia
+  anotado em `docs/pontos-em-aberto.md`. Exceção só por decisão do dono, registrada lá ("Mudanças de
+  comportamento decididas pelo dono"). O contrato é a caixa-preta (`blackbox/`, não se altera); com a cópia
   no ar, worker inclusive: `cd blackbox && npm ci && API_URL=<API> npm test` (`<API>` = linha `API:` da subida).
 - Dependência só com `npm ci`; biblioteca nova, só perguntando antes. Não deixe a cópia no ar sem avisar.
 - Dúvida ou decisão não prevista: decida, siga e anote em `docs/pontos-em-aberto.md`. Erro seu no

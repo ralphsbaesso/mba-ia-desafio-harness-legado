@@ -28,9 +28,12 @@ export function createApiServices(config: Config) {
   const prisma = createPrismaClient(config.databaseUrl, config.nodeEnv === 'development' ? ['warn', 'error'] : ['error'])
   const users = new PrismaUserRepository(prisma)
   const ticketService = new TicketService(new PrismaTicketRepository(prisma), new PrismaReplyRepository(prisma))
+  const authService = new AuthService(users)
 
   return {
-    authService: new AuthService(users),
+    authService,
+    // Conferência do requireAuth (o usuário do token ainda existe), injetada no createAuth por createApp.
+    userExists: (id: string) => authService.userExists(id),
     ticketService,
     attachmentService: new AttachmentService(new PrismaAttachmentRepository(prisma), ticketService, config.uploadDir),
     suggestionService: new SuggestionService(ticketService, users, (input) => suggestReply(input, ai)),

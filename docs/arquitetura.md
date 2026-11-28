@@ -18,7 +18,7 @@ Três processos por cópia, todos lançados por `./scripts/up.sh`:
 
 | Pasta ou arquivo | Papel | Pode importar |
 |---|---|---|
-| `api/src/domain/` | Tipos do domínio (`Ticket`, `CurrentUser`, status, categorias, prioridades), `formatTicketRef` e `DomainError` com a união `DomainErrorCode` | nada do projeto |
+| `api/src/domain/` | Tipos do domínio (`Ticket`, `CurrentUser`, papéis, status, categorias, prioridades), `formatTicketRef` e `DomainError` com a união `DomainErrorCode` | nada do projeto |
 | `api/src/config/` | `loadConfig()`: único lugar que lê `process.env` (e um `api/.env` opcional, se existir); valida com zod e devolve o tipo `Config` | bibliotecas |
 | `api/src/repositories/` | Acesso ao banco: uma interface (`TicketRepository`) e a implementação Prisma (`PrismaTicketRepository`) por recurso; `api/src/repositories/prisma.ts` tem `createPrismaClient` | `@prisma/client`, `domain/` |
 | `api/src/integrations/` | `api/src/integrations/ai-client.ts`: classificação e sugestão de resposta, modo fake (palavras-chave) e modo OpenAI | `openai`, `domain/` |
@@ -67,7 +67,7 @@ o dela, fora da R2 de propósito.
 3. Daí em diante a config desce por parâmetro: a composição passa `databaseUrl` ao
    `createPrismaClient`, `uploadDir` ao `AttachmentService` e o modo e a chave de IA (montados num ponto
    só, `aiSettings`) às funções de `integrations/`; `main.ts` passa `webOrigins` e `jwtSecret` ao
-   `createApp`, que cria o `createAuth(jwtSecret)`. Serviço, repositório e rota nunca leem config.
+   `createApp`, que cria o `createAuth(jwtSecret, userExists)`. Serviço, repositório e rota nunca leem config.
 4. No front, `web/src/config/index.ts` exporta `API_URL` (de `VITE_API_URL`, sem barra final); as
    chamadas importam de lá.
 
@@ -172,14 +172,32 @@ Nunca edite uma migration já aplicada (`api/prisma/migrations/`). A subida apli
   o 503 `db_unavailable` da saúde, lançado por `api/src/http/routes/health.ts`), e a [R6](gates.md#r6)
   barra o resto.
 - Respostas diretas, que não passam por `DomainError` (fora de `routes/`): 401 `unauthorized` de token
-  ausente ou inválido e 403 `forbidden` de papel (`api/src/http/middlewares/auth.ts`), 404 `not_found`
+  ausente, inválido, com claims fora do formato ou de usuário que não existe mais, e 403 `forbidden` de papel (`api/src/http/middlewares/auth.ts`), 404 `not_found`
   de rota inexistente (`notFoundHandler`). Todas no mesmo formato.
 
 ## Autenticação
 
-`createAuth(jwtSecret)` devolve `signToken` (JWT com `sub` e `role`, validade de 8 h) e `requireAuth`,
-que preenche `req.user` (`CurrentUser`, tipado por augmentation em `api/src/http/express.d.ts`, lido só
-atrás de `requireAuth`). `requireRole(...papéis)` responde 403. Papéis: `customer`, `agent`, `admin`.
+`createAuth(jwtSecret, userExists)` devolve `signToken` (JWT com `sub` e `role`, validade de 8 h) e
+`requireAuth`, que preenche `req.user` (`CurrentUser`, tipado por augmentation em
+`api/src/http/express.d.ts`, lido só atrás de `requireAuth`). `requireRole(...papéis)` responde 403.
+Papéis: `customer`, `agent`, `admin` (`ROLES` em `api/src/domain/ticket.ts`).
+
+O que `requireAuth` confere, em ordem (exceção decidida pelo dono, spec 20; registro em
+[pontos-em-aberto.md](pontos-em-aberto.md#mudanças-de-comportamento-decididas-pelo-dono)):
+
+1. Cabeçalho `Bearer`; sem ele, 401 "Token ausente".
+2. `jwt.verify` com o segredo; e as claims: `sub` string não vazia e `role` um dos `ROLES`. Falhou
+   qualquer um: 401 `{ "error": "unauthorized", "message": "Token inválido" }`.
+3. O usuário do `sub` ainda existe: `userExists(id)`, uma consulta ao banco por requisição
+   autenticada. Não existe: o mesmo 401 "Token inválido" (inclusive em `GET /api/auth/me`).
+4. A consulta que rejeita (banco fora) não vira 401: vai por `next(err)` ao tratador central, 500
+   `internal_error`. O Express 4 não captura rejeição de middleware assíncrono; a captura é explícita.
+
+O middleware não importa repositório nem `@prisma/client` (G4): `userExists` é
+`AuthService.userExists`, embrulhado em função por `createApiServices` (`api/src/composition.ts`) e
+passado por `main.ts` → `createApp` (`AppDeps.userExists`) → `createAuth`. O papel continua vindo do
+token: um papel mudado no banco só vale no próximo login. Teste pelo app:
+`api/src/http/middlewares/auth.test.ts`.
 
 ## Worker de triagem
 
@@ -229,7 +247,7 @@ Decisões que orientam mudança futura (o que é só história fica no Git e em 
 - **Composição única** (`api/src/composition.ts`): o único ponto que junta repositórios concretos,
   integrações e serviços, e onde cada processo cria o seu cliente Prisma (`createPrismaClient`).
   Serviço novo, repositório novo ou integração nova entram por aqui. R5 vigia.
-- **Rotas como fábricas** (`createXRoutes(deps)`) e auth por `createAuth(jwtSecret)`: nada de singleton
+- **Rotas como fábricas** (`createXRoutes(deps)`) e auth por `createAuth(jwtSecret, userExists)`: nada de singleton
   nem de config lida dentro de `api/src/http/`.
 - **IA injetada:** serviços recebem funções (`ReplyGenerator`, `Classifier`), não o cliente da
   integração. Trocar de provedor ou de modo é mudar a composição, não o serviço.

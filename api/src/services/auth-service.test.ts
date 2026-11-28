@@ -81,4 +81,11 @@ describe('AuthService', () => {
       message: 'Usuário não encontrado',
     })
   })
+
+  it('diz se o usuário ainda existe', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    const created = await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
+    expect(await service.userExists(created.id)).toBe(true)
+    expect(await service.userExists('sumiu')).toBe(false)
+  })
 })

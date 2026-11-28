@@ -125,6 +125,38 @@ acrescentado). Cada item: o que foi acrescentado · por quê · como foi testado
    `api/src/http/routes/health.test.ts` (app real, 200 e 503 com o corpo exato; a caixa-preta só cobre
    o 200) e o caso novo em `api/src/http/errors.test.ts`.
 
+## Mudanças de comportamento decididas pelo dono
+
+Exceções conscientes à regra "o que existe na API não muda": o dono decidiu corrigir, aceitando a
+resposta nova. Cada item: data · o que mudou · custo e limite aceitos · como foi testado.
+
+1. **`requireAuth` confere as claims e o usuário do token** (2026-11-28; spec
+   [20](specs/20-autenticacao-claims-e-usuario.md), tarefa 23). Eram as suspeitas "O token de um
+   usuário apagado continua aceito por `requireAuth`" e "`requireAuth` não confere o formato das
+   claims do JWT".
+   - O que mudou (só nos casos de erro; todos com `401 { "error": "unauthorized", "message": "Token inválido" }`,
+     a resposta que já existia para token inválido):
+     - token assinado com o segredo, mas sem `sub` (ou `sub` vazio, ou não string), sem `role` ou com
+       `role` fora de `customer`/`agent`/`admin`: antes passava; agora 401;
+     - token de usuário apagado nas rotas autenticadas: antes 500 `internal_error` (abrir chamado,
+       chave estrangeira) ou 200 vazio (listar); agora 401;
+     - `GET /api/auth/me` com usuário apagado: status e código iguais (401 `unauthorized`), mas a
+       mensagem passa de "Usuário não encontrado" para "Token inválido" (quem responde agora é o
+       `requireAuth`, antes da rota).
+   - Nenhum outro status, corpo ou código mudou; a caixa-preta segue com 51 de 51.
+   - Falha de banco na conferência não vira 401: vai por `next(err)` ao tratador central (500
+     `internal_error`, erro no log da API), e o processo segue de pé.
+   - Custo aceito: uma consulta ao banco (`findById` do usuário) por requisição autenticada.
+   - Limite aceito: o papel continua vindo do token; um papel alterado no banco só vale no próximo
+     login (não há rota que altere papel). A conferência só olha se o usuário existe.
+   - Como: `createAuth(jwtSecret, userExists)`, com `userExists` = `AuthService.userExists`, injetada
+     pela composição (ver [arquitetura.md](arquitetura.md#autenticação)).
+   - Teste: `api/src/http/middlewares/auth.test.ts`, pelo app do Express: sem `sub`, `sub` vazio, sem
+     `role`, `role` desconhecido e usuário apagado (em `/api/tickets` e `/api/auth/me`) → 401 "Token
+     inválido"; consulta que rejeita → 500 `internal_error` e o mesmo servidor responde 200 em
+     seguida; token válido de usuário existente → segue para a rota. `AuthService.userExists` em
+     `api/src/services/auth-service.test.ts`.
+
 ## Correção do legado e suspeitas de bug
 
 Não corrigidas: o comportamento da API está congelado pela caixa-preta. Para cada uma, a **decisão
@@ -136,16 +168,11 @@ esperada** é corrigir (aceitando mudar a resposta, com teste novo) ou aceitar.
    checagem de 5 MB (413). · Um limite no multer mudaria a resposta de envio grande.
 3. **Mensagens de validação das bibliotecas saem em inglês** (zod: "Invalid input: expected string,
    received undefined"; multer: "Unexpected file field"). · Traduzir muda o corpo da resposta.
-4. **O token de um usuário apagado continua aceito por `requireAuth`** (só o `/me` confere): abrir
-   chamado responde 500 `internal_error` (chave estrangeira), listar responde 200 vazio. · Conferir o
-   usuário em toda rota muda status e custa uma consulta por requisição.
-5. **`requireAuth` não confere o formato das claims do JWT:** token válido sem `sub`/`role` passa
-   (`claims.sub as string`). · Validar muda a resposta para token forjado com o segredo padrão.
-6. **Em `/api/stats`, `untriaged` soma os pendentes e os de triagem `failed`.** · Separar muda o corpo
+4. **Em `/api/stats`, `untriaged` soma os pendentes e os de triagem `failed`.** · Separar muda o corpo
    da resposta.
-7. **Os tipos do contrato HTTP no front** (`web/src/api/tickets.ts`) podem divergir da API, e nenhum
+5. **Os tipos do contrato HTTP no front** (`web/src/api/tickets.ts`) podem divergir da API, e nenhum
    teste de contrato pega isso. · Exigiria tipos compartilhados (G8 proíbe importar de `api/`) ou um
    teste de contrato. · Decisão: aceitar o risco ou criar o teste.
-8. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
+6. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
    `'cliente'` da sugestão só é coberto por teste unitário (apagar o cliente viola a chave
    estrangeira). · Decisão: aceitar, ou testar com uma chave real.
