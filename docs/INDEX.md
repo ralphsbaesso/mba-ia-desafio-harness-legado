@@ -21,6 +21,13 @@
 | [specs/13-registro-de-incidentes.md](specs/13-registro-de-incidentes.md) | Registro dos erros dos agentes e das mudanças no harness |
 | [specs/14-readme.md](specs/14-readme.md) | README para humanos |
 | [specs/15-validacao-final.md](specs/15-validacao-final.md) | Fluxo do avaliador de ponta a ponta |
+| [specs/16-lancador-sinal-e-zumbi.md](specs/16-lancador-sinal-e-zumbi.md) | Lançador: sinal antes do registro e processo zumbi |
+| [specs/17-aviso-do-shell.md](specs/17-aviso-do-shell.md) | Aviso do zsh no `AGENTS.md` |
+| [specs/18-regra-r6-erro-em-rota.md](specs/18-regra-r6-erro-em-rota.md) | Regra R6: erro em rota só por `DomainError` |
+| [specs/19-regra-r7-registro-de-incidentes.md](specs/19-regra-r7-registro-de-incidentes.md) | Regra R7: registro de incidentes conferido nos gates |
+| [specs/20-autenticacao-claims-e-usuario.md](specs/20-autenticacao-claims-e-usuario.md) | `requireAuth` confere claims e existência do usuário |
+| [specs/21-teste-de-contrato-do-front.md](specs/21-teste-de-contrato-do-front.md) | Tipos do front conferidos contra as respostas da API |
+| [specs/22-revalidacao-e-publicacao.md](specs/22-revalidacao-e-publicacao.md) | Cenários pendentes, pontos em aberto decididos e envio ao fork |
 
 ## Documentos de trabalho
 
@@ -67,3 +74,12 @@ Derivadas das specs, executadas pelo protocolo [tasks/PROTOCOLO.md](tasks/PROTOC
 | 16 registro de incidentes | Erros dos agentes e as mudanças no harness |
 | 17 README | README para humanos |
 | 18 validação final | Fluxo do avaliador de ponta a ponta |
+| 19 lançador: sinal e zumbi | Spec 16 |
+| 20 aviso do shell | Spec 17 (dois commits: aviso, depois o incidente) |
+| 21 regra R6 | Spec 18 |
+| 22 regra R7 | Spec 19 |
+| 23 autenticação | Spec 20 |
+| 24 teste de contrato do front | Spec 21 |
+| 25 revalidação e publicação | Spec 22 |
+
+As specs 16 a 22 vêm das decisões do dono sobre os pontos em aberto (2026-11-28). Execução: 19 → 21 → 22 → 20 → 23 → 24 → 25 (a R7 entra antes do incidente do zsh, que já nasce conferido por ela); uma por vez, porque todas tocam `pontos-em-aberto.md` ou `incidentes.md`.
