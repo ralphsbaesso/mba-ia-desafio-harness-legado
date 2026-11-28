@@ -16,7 +16,7 @@ O README traz, nesta ordem:
    - como rodar duas cópias (worktrees) ao mesmo tempo;
    - como rodar a suíte caixa-preta contra uma cópia (comando completo, com o `npm ci` de `blackbox/`).
 3. **Contas da seed:** a tabela com papel, e-mail e senha.
-4. **Gates:** tabela com as regras G1 a G10 e R1 a R4, a ferramenta de cada uma, e, para cada regra própria, a motivação e como aplicar o exemplo de violação (`./scripts/violacao.sh <ID> aplicar`, rodar os gates, `desfazer`). Inclui como rodar o `kit-gates/` e o que o hook de pre-commit faz.
+4. **Gates:** tabela com as regras G1 a G10 e R1 a R5, a ferramenta de cada uma, e, para cada regra própria, a motivação e como aplicar o exemplo de violação (`./scripts/violacao.sh <ID> aplicar`, rodar os gates, `desfazer`). Inclui como rodar o `kit-gates/` e o que o hook de pre-commit faz.
 5. **Decisões:**
    - como as cópias foram isoladas (identidade, portas, Postgres por cópia, anexos, worker, front ↔ API);
    - como as violações que já existiam foram corrigidas (por regra, em poucas linhas);

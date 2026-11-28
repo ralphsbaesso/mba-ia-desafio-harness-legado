@@ -1,159 +1,117 @@
 # Pontos em aberto
 
-Decisões tomadas durante as tarefas sem previsão explícita na spec, e suspeitas a revisar.
+Só o que depende de uma decisão do dono do repositório. Cada item: o que é · por que ficou em aberto ·
+**decisão esperada**. Decisões e limites dos gates já implementados estão em [gates.md](gates.md); as
+do ambiente, nos comentários de `scripts/up.sh`, `scripts/down.sh`, `scripts/lib/` e
+`api/src/config/env.ts`.
 
-## Tarefa 02 — Configuração centralizada
+## Ambiente
 
-1. **Leitura de config na importação é transitória.** `api/src/config/` não valida nada na importação, e `services/` e `integrations/` não importam `config/`. Mas, enquanto a composição mora nas rotas, `loadConfig()` ainda é chamada no topo destes módulos:
-   - `api/src/http/routes/tickets.ts` (pasta de anexos e modo de IA);
-   - `api/src/http/routes/attachments.ts` (pasta de anexos);
-   - `api/src/repositories/prisma.ts` (URL do banco e `NODE_ENV`).
+1. **`.balcao/` apagada com a cópia no ar deixa API, worker e front órfãos.** O `down.sh` remove o
+   container e diz como achá-los (`ps -o pid,pgid,args -u "$USER" | grep -F "<raiz da cópia>"`), mas
+   não os encerra, e o volume do banco fica (sem `--purge`). · Sem o registro não há como conferir
+   quem é da cópia, e a spec 05 proíbe procurar processo por nome ou porta. · **Decisão esperada:**
+   aceitar a limitação, ou guardar o registro dos processos fora de `.balcao/`.
+2. **Sem `.balcao/`, a derrubada não pega a trava.** Uma subida que comece no mesmo instante corre com
+   a remoção do container; dois `down.sh --purge` cruzados deixam uma `.balcao/` vazia. · Pegar a
+   trava criaria a pasta que o usuário apagou. Repetir o comando resolve. · **Decisão esperada:**
+   aceitar.
+3. **Processo sem registro se um sinal chegar entre o `spawn` e a gravação do registro** (milissegundos,
+   em `scripts/lib/processo.mjs iniciar`). · Fechar a janela pede mudar o lançador. · **Decisão
+   esperada:** aceitar, ou fazer o lançador ignorar SIGINT até gravar.
+4. **Processo zumbi conta como grupo vivo.** Sem init que recolha órfãos (container sem `--init`), o
+   encerramento esgota o prazo, manda SIGKILL e falha. · Só acontece fora do uso normal (máquina com
+   init). · **Decisão esperada:** aceitar, ou tratar zumbi como morto.
+5. **Seed com o admin apagado e as outras contas mantidas** esbarra na unicidade; a subida falha e
+   sugere `./scripts/down.sh --purge`. · "Seed já aplicada" é definida pela existência do admin. ·
+   **Decisão esperada:** aceitar, ou tornar a seed idempotente por conta.
+6. **`JWT_SECRET=dev-secret` é igual em todas as cópias:** um token de uma cópia vale na outra. ·
+   Basta para desenvolvimento e mantém o padrão do legado. · **Decisão esperada:** aceitar, ou gerar
+   um segredo por cópia na subida.
+7. **Bordas da config mantidas como no legado:** `TRIAGE_INTERVAL_MS=0` (laço contínuo) e acima de
+   2^31-1 (vira 1 ms) são aceitos; `WEB_ORIGIN` com `*` misturado a outras origens passa, mas o `*`
+   não libera nada na lista. · Limitar mudaria o que o legado aceitava. · **Decisão esperada:**
+   limitar a faixa e rejeitar `*` misturado, ou manter.
+8. **Bordas da config que mudaram de propósito** (o legado quebrava de forma pior): valor vazio ou só
+   de espaços conta como ausente e usa o padrão (inclusive `JWT_SECRET="  "`, que vira `dev-secret`);
+   `PORT` e `TRIAGE_INTERVAL_MS` não numéricos falham na subida dizendo o valor; `UPLOAD_DIR` relativo
+   é resolvido a partir do diretório do processo; cada item de `WEB_ORIGIN` tem de ser uma origem
+   exata; só o valor exato `openai` em `AI_MODE` liga a OpenAI. · São mudanças de comportamento na
+   leitura do ambiente, não na API. · **Decisão esperada:** confirmar, ou reverter alguma.
+9. **`api/.env` opcional só preenche variável ausente.** A subida exporta todas as variáveis da cópia;
+   quem lançar um processo por outro caminho e esquecer uma herda o valor de um `api/.env` antigo. ·
+   O arquivo foi mantido para uso manual, como no legado. · **Decisão esperada:** manter o suporte a
+   `api/.env`, ou removê-lo.
+10. **O README legado e o `api/.env.example` ainda descrevem o passo a passo antigo** (`localhost:5432`,
+    três terminais). · O README é de outra tarefa. · **Decisão esperada:** nenhuma; corrigir na
+    tarefa 17 (README).
 
-   Isso some na tarefa 10 (composição), quando os serviços chegarem prontos de um ponto de composição. **Resolvido na tarefa 10:** `loadConfig()` só é chamada por `main.ts`, pelo worker e por `prisma/seed.ts` (e pelos testes de config e o helper de integração). `http/middlewares/auth.ts` já lê o segredo dentro de `signToken` e `requireAuth`, não na importação. `loadConfig()` sem argumento é memoizada: uma leitura do `.env` e uma validação por processo.
-2. **O `api/.env` opcional só preenche variável que não foi exportada.** Ele é lido de `api/.env` (caminho relativo ao módulo de config, não ao diretório atual) com `util.parseEnv`, e o que já está no ambiente prevalece. Consequência para a subida (specs 03 e 04): ela precisa exportar **todas** as variáveis da cópia (`DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `WEB_ORIGIN` etc.). Se deixar alguma de fora, uma cópia herda o banco ou a pasta de anexos de um `.env` antigo esquecido no disco. `process.loadEnvFile` não foi usado porque a documentação do Node não garante, em todas as versões 22.x, que ele não sobrescreve.
-3. **Validação sem mudar o que o legado aceitava:**
-   - `AI_MODE`: só o valor exato `openai` liga a OpenAI; qualquer outro (`OpenAI`, `mock`, vazio) é `fake`, sem erro, como no legado.
-   - Valor vazio ou só com espaços conta como ausente e usa o padrão (o legado fazia `process.env.X || padrão`; só-espaços passava como valor, o que quebrava porta e intervalo). Isso vale para todas as variáveis, então `JWT_SECRET="  "` agora usa `dev-secret` em vez de um segredo de espaços.
-   - `PORT` e `TRIAGE_INTERVAL_MS` não numéricos falham na subida com mensagem que diz o valor recebido e o intervalo esperado (o legado quebrava de forma pior: `listen('abc')` ou `setTimeout(NaN)`).
-   - `UPLOAD_DIR` é sempre absoluto (`path.resolve`); relativo resolve a partir do diretório atual do processo. O padrão e os valores absolutos não mudam.
-   - `WEB_ORIGIN`: cada item da lista precisa ser uma origem exata (`new URL(item).origin === item`: esquema, host e porta opcional, sem caminho nem barra final), senão a subida falha dizendo qual item. `*` continua aceito, como no legado, que passava a string direto ao `cors`.
-4. **Endereço informado pela API** (`publicUrl`) é derivado na config como `http://localhost:<PORT>`, conforme a decisão de host da spec 01; não é uma variável de ambiente.
-5. **`vite.config.ts` lê `process.env` com o padrão 5173 escrito ali.** Ele fica fora de `web/src/`, então G5 e R1 não se aplicam; se a spec 09 quiser estender R1 a ele, o padrão precisa ir para outro lugar.
-6. **O módulo de config servido pelo Vite contém o literal do padrão** (`|| "http://localhost:4000"`) ao lado do valor em uso (`VITE_API_URL`). A spec 15 pede que o módulo traga o endereço da cópia "como valor em uso", o que se cumpre. Barras finais de `VITE_API_URL` são removidas, para as chamadas não virarem `//api/...`.
+## Gates
 
-## Config: bordas conhecidas e mantidas (QA da tarefa 02)
+1. **`web/vite.config.ts` passa pelo lint, mas não pelo `tsc`, e lê `process.env` com o padrão 5173
+   ali mesmo** (fora de `web/src/`, então G5 e R1 não se aplicam). · Pô-lo no `tsc` pede os tipos do
+   Node no front; estender a R1 a ele pede tirar o padrão de lá. · **Decisão esperada:** deixar como
+   está, ou incluir o arquivo no `tsc` e mover o padrão.
+2. **A API tem duas passadas do `tsc`** (a segunda só para os `.d.ts` próprios, porque os tipos do
+   vitest não resolvem com `moduleResolution` node10 sem `skipLibCheck`). · Trocar o
+   `moduleResolution` permitiria uma passada só, mas muda como o projeto resolve módulos. ·
+   **Decisão esperada:** manter as duas passadas, ou trocar o `moduleResolution`.
+3. **Erro de borda em rota:** sem `HttpError`, uma rota sinaliza erro lançando `DomainError`; um
+   `res.status(>= 400)` solto faria o formato `{error, message}` divergir. · Nenhuma rota faz isso
+   hoje, e não há regra. · **Decisão esperada:** criar uma regra própria, ou só documentar na
+   arquitetura.
 
-- `TRIAGE_INTERVAL_MS=0` e valores acima de 2^31-1 são aceitos, como no legado: o timer do Node trata o primeiro como laço contínuo e o segundo como 1 ms. Limitar a faixa mudaria o que o legado aceitava; fica para decisão.
-- `WEB_ORIGIN` com `*` misturado a outras origens (`*,http://a`) passa na validação, mas dentro de uma lista o `*` não libera nada. Só `*` sozinho vale como "qualquer origem". A subida nunca gera esse formato.
+## Correção do legado e suspeitas de bug
 
-## Tarefa 03 — Isolamento por cópia (armadilhas para quem vem depois)
+Não corrigidas: o comportamento da API está congelado pela caixa-preta. Para cada uma, a **decisão
+esperada** é corrigir (aceitando mudar a resposta, com teste novo) ou aceitar.
 
-1. **A porta do banco muda a cada recriação do container** (`127.0.0.1::5432`). A subida lê `docker compose port db 5432` depois de cada `up --wait` e só então grava `.balcao/env` (uma vez, com as três portas); nunca reaproveita a porta do banco gravada.
-2. **`docker compose` sempre com `-p <identidade> -f <raiz>/docker-compose.yml`.** Sem `-p`, o projeto vira o nome da pasta e pode colidir com outra cópia de mesmo nome; sem `-f`, rodar de uma subpasta procura o compose no lugar errado.
-3. **O arquivo de ambiente só é lido por `scripts/lib/ambiente.mjs`** (`executar`, `obter`) e pelo `--ambiente` do lançador. Formato `CHAVE=<string JSON>`; não é feito para `source` do bash nem `--env-file`.
-4. **`OPENAI_API_KEY` vai vazia e `AI_MODE=fake` fixo.** Exportada vazia, a chave impede que um `api/.env` antigo injete uma (a config só preenche variável ausente). `JWT_SECRET=dev-secret` é igual em todas as cópias: token de uma vale na outra.
-5. **Dono da trava é quem chama:** passe `--pid $$` e libere num `trap ... EXIT`. `processo.mjs iniciar/parar` pressupõem a trava nas mãos de quem chama. Leitura inconclusiva do `ps` conta como trava ocupada; pasta `lock` sem dono só é tratada como lixo após 30 s.
-6. **Horário de início:** lido com `LC_ALL=C TZ=UTC ps -o lstart=` (sem fixar idioma e fuso, a mesma leitura sai "sex nov 27" ou "Fri Nov 27", e com horas diferentes conforme o `TZ` de quem chama) e comparado como data UTC, com tolerância de 2 s. Falha do `ps` nunca é tratada como "PID inexistente": o encerramento falha e mantém o registro.
-7. **Zumbi conta como grupo vivo (não tratado).** Em ambiente sem init que recolha órfãos (container sem `--init`, por exemplo), um líder morto e não recolhido mantém `kill -0` no grupo respondendo; o encerramento esgota o prazo, manda SIGKILL e falha dizendo que o grupo não morre.
-8. **README legado e `api/.env.example` ainda falam em `localhost:5432`.** Com o compose novo, `docker compose up -d` sem `-p` sobe o banco em porta aleatória; o passo a passo antigo deixa de funcionar até as tarefas 04 e 17.
-9. **asdf:** nesta máquina o `node` é shim do asdf e só funciona dentro de uma pasta com `.tool-versions` (ou com `ASDF_NODEJS_VERSION=22.23.5`). Processos lançados com `cwd` fora da cópia falham com "No version is set for command node". Nos testes, os CLIs são chamados com `process.execPath` por isso.
-10. **Testes de `scripts/lib/`:** `node --test scripts/lib/*.test.mjs` (ou `cd scripts/lib && node --test`). No Node 22, `node --test scripts/lib/` não aceita pasta e falha com "Cannot find module".
+1. **`AttachmentService.getForDownload` engole qualquer erro da busca do chamado** (inclusive falha de
+   banco) e responde 404 "Anexo não encontrado". · Corrigir muda a resposta de erro de infraestrutura.
+2. **O multer usa `memoryStorage` sem `limits`:** o arquivo inteiro vai para a memória antes da
+   checagem de 5 MB (413). · Um limite no multer mudaria a resposta de envio grande.
+3. **Mensagens de validação das bibliotecas saem em inglês** (zod: "Invalid input: expected string,
+   received undefined"; multer: "Unexpected file field"). · Traduzir muda o corpo da resposta.
+4. **O token de um usuário apagado continua aceito por `requireAuth`** (só o `/me` confere): abrir
+   chamado responde 500 `internal_error` (chave estrangeira), listar responde 200 vazio. · Conferir o
+   usuário em toda rota muda status e custa uma consulta por requisição.
+5. **`requireAuth` não confere o formato das claims do JWT:** token válido sem `sub`/`role` passa
+   (`claims.sub as string`). · Validar muda a resposta para token forjado com o segredo padrão.
+6. **Em `/api/stats`, `untriaged` soma os pendentes e os de triagem `failed`.** · Separar muda o corpo
+   da resposta.
+7. **Os tipos do contrato HTTP no front** (`web/src/api/tickets.ts`) podem divergir da API, e nenhum
+   teste de contrato pega isso. · Exigiria tipos compartilhados (G8 proíbe importar de `api/`) ou um
+   teste de contrato. · Decisão: aceitar o risco ou criar o teste.
+8. **O modo `openai` da sugestão e da triagem nunca foi exercitado** (não há chave); o fallback
+   `'cliente'` da sugestão só é coberto por teste unitário (apagar o cliente viola a chave
+   estrangeira). · Decisão: aceitar, ou testar com uma chave real.
 
-## Tarefa 04 — Subida
+## Material para `docs/arquitetura.md`
 
-1. **Contrato compartilhado com a derrubada e os gates:** `scripts/lib/comum.sh` (entrar na cópia, `identificar_copia` com `RAIZ`/`ID`/`ESTADO`/`LOGS`, `compose` sempre com `-p "$ID" -f "$RAIZ/docker-compose.yml"`, `garantir_dependencias <pasta> lock|ausente`, `na_api`, `pegar_trava`/`soltar_trava`, `com_progresso`, `info`/`aviso`) e o marcador `<pasta>/node_modules/.balcao-package-lock.json`, gravado em qualquer instalação e apagado antes do `npm ci` (instalação que quebra no meio nunca parece "em dia"). Mudar um deles exige mudar `up.sh`, `down.sh` e `gates.sh` juntos.
-2. **Qual cópia sobe:** a que contém o `up.sh` chamado (o script vai para a pasta pai de `scripts/` antes de tudo, também por causa do `node` do asdf), não a do diretório atual.
-3. **Sonda de saúde em Node (`scripts/lib/saude.mjs`):** espera 200 com prazo e confere o processo da cópia antes e depois de cada resposta: numa corrida de portas entre cópias, o 200 pode vir da API ou do front de **outra** cópia enquanto o nosso processo ainda carrega e logo morre com `EADDRINUSE`. Por isso a conferência final é só do worker (que não tem porta). O stderr da sonda vai para `.balcao/logs/up-saude.log`.
-4. **Porta tomada na corrida (req. 6a):** detectada pelo log do processo que saiu (`EADDRINUSE` na API, `already in use` no Vite com `strictPort`). A subida para os **três** processos (superconjunto do que a spec pede), procura a próxima porta livre a partir da tomada + 1, regrava `.balcao/env` e tenta de novo, até 5 tentativas.
-5. **Prazos:** 60 s por serviço na espera de saúde; janela de 2 s no `--aguardar` do lançador; `start_period: 60s` no healthcheck do Postgres, para a primeira inicialização em máquina lenta não gastar as tentativas.
-6. **Limpeza em falha ou interrupção:** antes da etapa "encerrar processos anteriores", a limpeza não para nada e a mensagem diz "nada foi alterado". Depois dela, a limpeza usa `processo.mjs parar --todos` (com a trava em mãos, tudo que está registrado foi iniciado por esta execução; isso cobre o processo que acabou de ser lançado quando o Ctrl-C chega durante o `--aguardar`), avisa que a cópia ficou parada e que o container do banco ficou com os dados. Durante a limpeza os sinais são ignorados (`trap '' INT TERM HUP`). O Node volta SIGINT ao padrão mesmo herdando-o ignorado, então um segundo Ctrl-C ainda pode matar o `node` da limpeza; por isso `parar --todos` e a liberação da trava são repetidos até 5 vezes.
-7. **Risco residual:** um sinal que mate o `processo.mjs iniciar` entre o `spawn` e a gravação do registro (milissegundos) deixaria o processo sem registro. Fechar isso pede mudar o lançador (ex.: ignorar SIGINT até gravar o registro); fica para decisão.
-8. **Interrupção:** `Ctrl-C` atinge o grupo inteiro do terminal e a limpeza roda na hora. Um `SIGTERM` mandado só ao PID do bash espera o comando em primeiro plano terminar (semântica do bash). O PID da subida em andamento está em `.balcao/lock/dono`.
-9. **Prisma CLI e `api/.env`:** `prisma generate`/`migrate deploy` carregam `api/.env` por conta própria ("Environment variables loaded from .env"), mas não sobrescrevem variável exportada. Verificado com um `api/.env` apontando para outro banco, porta, anexos e `AI_MODE=openai`.
-10. **Seed:** "já aplicada" = `admin@balcao.dev` existe. Duas seeds simultâneas num banco vazio: a segunda esbarra na unicidade (P2002), é desfeita inteira e termina com 0 dizendo "já aplicada por outra execução simultânea", desde que o admin exista. Se alguém apagou o admin e manteve as outras contas, a colisão continua erro e a subida sugere `./scripts/down.sh --purge`.
-11. **`core.hooksPath`** que falha vira aviso, não erro.
+Este arquivo ainda não existe: ele vai ser criado na próxima etapa da documentação (tarefa 15). Aqui
+fica o que ele precisa contar, sobre a correção do legado, já implementado.
 
-## Tarefa 05 — Derrubada
-
-1. **`.balcao/` apagada com a cópia no ar deixa API, worker e front órfãos (limitação conhecida).** Sem o registro não há como conferir quem é da cópia, e a spec 05 (req. 7) proíbe procurar por nome ou porta. O `down.sh` remove o container (os processos perdem o banco; a API passa a responder 503 em `/api/health`), sai com 0 e imprime como localizar os órfãos à mão: `ps -o pid,pgid,args -u "$USER" | grep -F "<raiz da cópia>"` (o caminho da cópia aparece na linha de comando de todos). As portas continuam tomadas por eles; a próxima subida escolhe outras. Verificado: os três grupos sobreviveram à derrubada e foram encerrados pelo PGID.
-2. **"Sem container nem volume sobrando" no critério de `rm -rf .balcao` + `down`:** lido como "sem container"; o volume fica, porque o `down.sh` sem `--purge` preserva o banco (req. 4) e não sabe que a pasta sumiu de propósito. Para apagar também o volume, `down.sh --purge`, que funciona sem `.balcao/`.
-3. **Sem `.balcao/` a derrubada não pega a trava** (pegá-la criaria a pasta). Consequência: uma subida que comece exatamente nesse instante corre com a remoção do container; a subida falharia no `up --wait` ou acharia o banco recém-recriado, e repetir resolve. Também há uma janela de milissegundos em que um `down.sh` vê a pasta, outra execução com `--purge` a apaga, e a trava do primeiro a recria (sobra uma `.balcao/` vazia depois que ele sai); repetir `down.sh --purge` limpa.
-4. **`--purge` e a trava:** com tudo encerrado e o volume apagado, apaga o conteúdo de `.balcao/` menos `lock`, solta a trava e remove a pasta com `rmdir` (só se vazia). Se outra execução pegou a trava nesse meio-tempo, a pasta fica com a trava dela. Se algum processo não morreu ou o volume não foi apagado (Docker fora do ar, `compose down -v` com erro), `.balcao/` é mantida: o registro é a única forma de alcançar o processo, e o `--purge` seguinte termina o serviço.
-5. **Docker fora do ar:** detectado por `docker info` antes do compose. Os processos já foram encerrados nessa altura; o script avisa que o container não pôde ser removido e sai com 1. Mesmo código para `compose down` que falha e para processo que não morre (o `processo.mjs` sai com 2; o `down.sh` traduz para 1, que é o código de "falha" do uso).
-6. **Ordem:** processos primeiro, container depois (a API não fica conectada a um banco que some), apagar `.balcao/` por último.
-7. **Interrupção por sinal:** sinais ignorados durante o resumo e a liberação da trava (`repetir 5 soltar_trava`, como no `up.sh`); o resumo diz em que etapa parou e o que pode ter ficado. Não há "desfazer": encerrar processo ou remover container pela metade não piora o estado, e o `down.sh` seguinte termina o serviço. Verificado com Ctrl-C no grupo durante o `compose down`: código 130, trava solta, a execução seguinte removeu o container.
-8. **`etapa`, `falhar` e `repetir` foram para `scripts/lib/comum.sh`**, saindo do `up.sh` sem mudar o comportamento (o `falhar` usa `LINHAS_DE_LOG`, padrão 40). O resumo do `up.sh` agora diz que o `down.sh` preserva banco e anexos e que `--purge` apaga tudo.
-9. **Qual cópia é derrubada:** a que contém o `down.sh` chamado, como no `up.sh` (funciona de qualquer diretório, inclusive `/`).
-
-## Tarefa 06 — Orquestrador de gates e G1 a G3
-
-1. **Lint sem informação de tipos.** As regras ligadas (`no-unused-vars`, `no-explicit-any`, `ban-ts-comment`) são sintáticas; sem `parserOptions.project` o lint de cada projeto leva menos de 1 s. Se uma regra futura precisar de tipos, liga-se `projectService` só para ela.
-2. **Variável de `catch` não tem exceção por `_`.** A spec só aceita `_` em parâmetro de assinatura imposta por framework; o erro de `catch` não é imposto: quem não usa escreve `catch {}`. O legado tem dois casos (`err` em `api/src/http/middlewares/auth.ts` e `api/src/services/attachment-service.ts`).
-3. **`web/vite.config.ts` passa pelo lint, não pelo `tsc`.** O `tsconfig` do front cobre `src/` (a spec pede `web/src/`); pôr o `vite.config.ts` no `tsc` pediria os tipos do Node no front. Fica para decisão.
-4. **ESLint global no PATH:** sem `api/node_modules/.bin/eslint`, o `npm run lint` acha o `eslint` do sistema (nesta máquina, `/usr/bin/eslint`, antigo), que falha e vira `G1`/`G2 api/eslint.config.mjs`. Um ESLint global compatível rodaria a config do projeto e daria o mesmo resultado; a garantia do gate continua sendo a instalação local por `npm ci`.
-5. **Mudanças da revisão de QA (o que escapava e como fechou):**
-   - `eslint-disable` (linha, próxima linha, bloco) silenciava G2: `linterOptions.noInlineConfig: true` nas duas configs. O comentário é ignorado, a violação aparece e o próprio comentário vira warning (conta como G2).
-   - `@ts-ignore`, `@ts-nocheck` e `@ts-expect-error` escondiam erro de tipo: `@typescript-eslint/ban-ts-comment` sem exceção, mapeada para **G1** (o lint passa a guardar G1 também; se o ESLint não executa, sai `G1` e `G2` na config). Formas que o TypeScript não honra (`/* @ts-nocheck */`, diretiva depois de código) não escondem nada e o `tsc` acusa.
-   - `.d.ts` próprio não era checado (`skipLibCheck`). No front, `skipLibCheck: false` passa limpo e foi adotado. Na API, desligar dá 3 erros nos tipos do vitest (`vite/module-runner` não resolve com `moduleResolution` node10); a API mantém `skipLibCheck` e ganhou uma segunda passada (`api/tsconfig.dts.json`, só os `.d.ts` próprios, com `skipLibCheck: false`). Pendência: trocar o `moduleResolution` da API permitiria uma passada só; mexe em como o projeto resolve módulos e fica para decisão.
-   - Arquivo fora do `tsc` (pasta iniciada por ponto): `include` passou a ter `src/**/.*` e `src/**/.*/**/*`, e há uma **guarda de cobertura**: os arquivos `.ts/.tsx/.mts/.cts` de `api/src` e `web/src` (`git ls-files --cached --others --exclude-standard`) são comparados com o `--listFiles` do `tsc` (falta → `G1 <arquivo>`, "fora da verificação de tipos") e com a lista de arquivos da saída JSON do ESLint (falta → `G2 <arquivo>`). Pastas com ponto aninhadas que nenhum `include` alcança caem na guarda.
-   - `it.only` escondia o teste vizinho: `allowOnly: false` no vitest da API.
-   - Duas execuções simultâneas se atropelavam: cada execução tem a sua pasta, `.balcao/gates/<data-hora>-<pid>/`; `.balcao/gates/ultima` aponta para a última e só as 10 mais recentes ficam.
-   - A tabela em texto + `eval` + TSV virou `scripts/gates/verificacoes.mjs` e um executor Node (`scripts/gates/executar.mjs`); o `gates.sh` só prepara e chama o executor. Coletor que quebra vira uma violação por ID da verificação.
-   - `--rapido` = as verificações de tipos e de lint (G1, G2 e o que o mesmo lint acusar nas próximas tarefas).
-6. **Segunda rodada do QA:**
-   - Arquivo de teste em que nenhum teste rodou (tudo `skip`/`todo`, inclusive um `describe.skip` por fora) vira `G3 <arquivo>`. Um `it.skip` ao lado de testes que rodam continua aceito.
-   - `.jsx` entrou no `files` das duas configs do ESLint.
-   - A guarda de cobertura usa extensões por verificação e sem diferenciar maiúsculas (tsc: `ts, tsx, mts, cts`; ESLint: essas mais `js, jsx, mjs, cjs`). `p.TS`, que nenhuma ferramenta lê, sai como `G1` e `G2`.
-   - A passada de declarações da API (`api/tsconfig.dts.json`) cobre `**/*.d.{ts,mts,cts}` do projeto (fora de `node_modules` e `dist`), inclusive declarações fora de `src/`. O front, com `skipLibCheck: false`, já acusa `.d.mts` e `.d.cts`. TS18003 só é aceito nessa passada quando é o único erro do log.
-   - Link simbólico quebrado em `api/src` ou `web/src` faz o ESLint abortar (sai `G1`/`G2` na config); a guarda acusa o próprio link como `G2 <arquivo>`. Os detalhes por arquivo do resto do lint se perdem nessa rodada (limitação do ESLint); somem quando o link é corrigido.
-   - Prazo por verificação (`prazo`, padrão 300 s; testes 900 s): ao estourar, o grupo do comando leva SIGTERM e, 5 s depois, SIGKILL, e a verificação vira uma violação por ID ("prazo esgotado"). SIGHUP é tratado como SIGINT/SIGTERM.
-   - `.balcao/gates/ultima` (link; sem link, `ultima.txt`) e a limpeza são independentes e avisam quando falham. A limpeza apaga por idade (pastas de execução com mais de 1 h), nunca a pasta de uma execução em andamento (o prazo máximo é 15 min).
-   - Erro interno do executor (fora dos coletores) encerra os filhos e sai com código 3, diferente de "há violações" (1). Coletor que devolve algo fora do contrato `{ id, arquivo, detalhe }` vira violação por ID da verificação.
-7. **Legado hoje:** G1 0, G2 16 arquivos (35 ocorrências: 33 `any` explícitos e 2 variáveis de catch sem uso), G3 0. As guardas não acusaram nenhum arquivo do legado.
-
-## Tarefa 07 — Gates de arquitetura G4 a G9
-
-1. **dependency-cruiser 18.9.0** em `api/` e `web/`. Ele fixa `semver` 7.8.6 exato, e o `npm install` trocava o `semver` 7.8.5 já içado na API (usado por `jsonwebtoken` e `typescript-eslint`). Para o lock mudar só por acréscimo, o 7.8.6 ficou aninhado em `node_modules/dependency-cruiser/node_modules/semver`; `npm install --package-lock-only` não reescreve o lock e `npm ci` instala.
-2. **O depcruise roda pela raiz de cada projeto** (`depcruise .`): G7 vale para a API inteira (`prisma/`, `test/`) e G8 para `web/vite.config.ts` e as configs. Import para fora de `web/` é resolvido e acusado, mas não percorrido.
-3. **Módulo que não resolve:** as regras casam o caminho resolvido (`node_modules/@types/express`, `node_modules/.prisma/client`, `../api/...`) e o nome como escrito (`^openai(/|$)`, `^(../)+api(/|$)`), que é o que o depcruise grava quando não resolve. Para G8, o coletor resolve o caminho escrito a partir da pasta de quem importa: `web/src/pages/x.ts` → `../api/inexistente` cai em `web/src/api/` e não é G8 (fica com o `G1` do `tsc`). Import não resolvido que nenhuma regra cita (ex.: `@prisma/client` em `web/src`) também é só `G1`. No coletor, regra fora do mapa vale por todos os IDs da verificação (nunca some).
-4. **G5 acusa** toda referência ao identificador `process` (inclusive variável ou parâmetro local com esse nome: raro, e acusar é o lado seguro), `globalThis`/`global` em qualquer uso que não seja um membro de nome fixo diferente de `process` (`globalThis.process`, `globalThis['process']`, `globalThis[k]`, `const g = globalThis`), import/export/`require`/`import()`/`typeof import()` de `process` ou `node:process`, e todo `import.meta`. **Não acusa** nome de propriedade (`obj.process`, `{ process: 1 }`, campo de tipo ou classe) nem o `global` de `declare global { ... }` (forma padrão de tipar `req.user` e `Window`). Posições exóticas (rótulo, membro de enum, nome importado com `as`) contam como referência: acusar a mais é o lado seguro. A exceção é só `src/config/**` de cada lado, feita por `ignores` na config do ESLint.
-5. **G6 também no lint:** o namespace global `Express` (`Express.Multer.File`, `extends Express.Request`) traz os tipos de express/multer sem import, e o depcruise não o vê. A regra `balcao/g6-servico-sem-express-global` (só em `src/services/`) acusa toda referência ao identificador `Express`. Cada verificação de lint guarda G1, G2 e os IDs das regras ligadas no projeto: API `G1, G2, G5, G6`; front `G1, G2, G5`.
-6. **Fora dos gates, por decisão** (nenhuma análise estática por import cobre): módulo escolhido em tempo de execução (`require.resolve('express')`, alias de `require`, `module.require`, `createRequire(...)('express')`, `import('ex' + 'press')`, `eval`); tipo importado por JSDoc em arquivo `.js`; reexportação por arquivo intermediário fora da pasta vigiada (o gate olha quem importa o módulo proibido; checar alcance transitivo acusaria o caminho permitido `http/` → `services/` → `repositories/`); arquivo numa pasta `node_modules/` criada dentro de `src/` (ignorada por Git, ESLint e depcruise).
-7. **Legado acusado (lista da spec 10):** G4 5 arquivos (rotas `attachments`, `auth`, `health`, `stats`, `tickets`), G6 4 (`attachment-service` e `ticket-service`, com seus testes), G7 1 (`routes/tickets.ts`), G8 2 (`web/src/api/tickets.ts`, `web/src/pages/TicketDetailPage.tsx`), G9 2 (`ticket-service` ↔ `notification-service`). G5 0.
-
-## Tarefa 08 — Gate de código morto G10
-
-1. **Export usado só pelo teste não é acusado** (decisão): os gates rodam o knip no modo padrão, em que o teste é ponto de entrada e conta como uso. O export que nem o teste usa (caso `G10-c` do kit) é acusado.
-2. **Fora do gate:** `.d.ts` ambiente sem `export` (`declare module`, `declare global`) nunca é acusado como arquivo sem uso, nem o que é declarado dentro desses blocos (um `.d.ts` com `export` de nível de topo sem uso sai como tipo sem uso); membro de classe sem uso não é acusado (o knip 6 não reporta); `server.js` na raiz da API continua ponto de entrada do plugin do knip; arquivo que não é código citado só pelo `index.html` ou por `url()` de CSS (o dependency-cruiser não lê esses arquivos) seria acusado como sem uso.
-3. **Aviso para a correção do legado:** augmentation de tipo (`declare global { namespace Express … }`) fica em arquivo `.d.ts`. Num `.ts` solto, sem importador, vira arquivo sem uso (G10).
-
-## Tarefa 09 — Correção do legado, etapa 1: erros de domínio (G6)
-
-1. **Um padrão só de erro de domínio:** `DomainError(code, message)` em `api/src/domain/errors.ts`, com `code` na união `DomainErrorCode`. `EmailTakenError` e `InvalidCredentialsError` deixaram de existir como classes: o `auth-service` lança `DomainError('email_taken', …)` e `DomainError('invalid_credentials', …)`, e a rota de auth não traduz mais nada (o `errorHandler` faz isso). Não foram criadas subclasses por erro, para não haver dois estilos.
-2. **Mapa código → status** em `api/src/http/errors.ts`, tipado como `Record<DomainErrorCode, number>`: um código novo na união sem status ali é erro de compilação (conferido: acrescentar um código deu TS2741 no mapa).
-3. **`HttpError` continua em `http/`** para os erros que nascem na própria camada HTTP: validação do corpo em `register`/`login` (422), usuário do token sumido em `/me` (401) e a recusa de sugestão para cliente (403). As etapas 2 e 3 mexem nessas rotas (`/me` vai para um serviço; a sugestão sai da rota) e podem levar esses erros para o domínio.
-4. **Arquivo do anexo:** tipo `UploadedFile` (`originalName`, `mimeType`, `size`, `content`) exportado por `services/attachment-service.ts`; a rota adapta `req.file` (`Express.Multer.File`) com `toUploadedFile` em `http/routes/tickets.ts`. A ordem ficou: busca do chamado (404) → arquivo ausente (422) → tamanho (413) → tipo (415).
-5. **Suspeitas (não corrigidas, comportamento congelado):**
-   - `AttachmentService.getForDownload` engole qualquer erro da busca do chamado (inclusive falha de banco) e responde 404 "Anexo não encontrado", escondendo erro de infraestrutura.
-   - O multer usa `memoryStorage` sem `limits`: o arquivo inteiro vai para a memória antes da checagem de 5 MB (413). Um envio muito grande consome memória da API.
-   - Mensagens de validação que vêm das bibliotecas saem em inglês: `login` sem campos responde 422 "Invalid input: expected string, received undefined" (zod) e campo de arquivo com outro nome responde 422 "Unexpected file field" (multer).
-
-## Tarefa 10 — Correção do legado, etapa 2: composição (G4 e cliente Prisma único)
-
-1. **Composição em `api/src/composition.ts`**, sem importar `http/`: `createApiServices(config)` monta o cliente Prisma, os repositórios e os serviços da API; `createTriageService(config)` monta o do worker. Cada processo cria o seu cliente pela mesma função (`createPrismaClient` em `repositories/prisma.ts`, único `new PrismaClient` de `src/`). O cliente da API mantém o log de antes (`warn`+`error` em `development`, só `error` fora); o do worker continua sem opção de log, como era.
-2. **Fábricas:** `createApp(deps)` recebe serviços, `webOrigins`, `jwtSecret` e `ai`; cada rota é `createXRoutes(deps)`. `createAuth(jwtSecret)` devolve `requireAuth` e `signToken`, criados uma vez no `createApp`. `requireRole` não depende de segredo e ficou como era.
-3. **Validação de register/login no `AuthService`**, recebendo `unknown` como em tickets. A ordem (validação antes da consulta) e as mensagens são as mesmas (mesmos schemas, primeira issue). Conferido pelo roteiro de curl com corpo ausente, `{}`, array, texto puro, campos faltando, e-mail inválido, senha curta e nome só com espaços: diff vazio.
-4. **`unauthorized` (401) entrou na lista de códigos de domínio** para o `/me` de usuário apagado ("Usuário não encontrado"). O 401 de token ausente/inválido continua no middleware.
-5. **`suggest-reply`:** a rota pede o contexto a `SuggestionService.getContext(user, id)` (chamado com a checagem de acesso + nome do cliente, `'cliente'` se ele não existe). O 403 de cliente e a parte de IA ficaram na rota (etapa 3).
-6. **Estatísticas:** `StatsRepository.countTickets()` faz os três `groupBy` em paralelo; `StatsService.getStats()` monta as chaves zeradas na mesma ordem e conta nulo como `untriaged`.
-7. **Saúde:** `HealthService.isDatabaseUp()` faz o `SELECT 1` via `HealthRepository` e registra `health: banco fora <erro>` como a rota fazia.
-8. **Worker:** `TriageService.runOnce()` com lote de 10 (`findPendingTriage`, `createdAt` crescente), as mesmas transições e os mesmos logs; o laço, o intervalo e o log de partida continuam em `jobs/triage-worker.ts`. O classificador chega injetado (a composição liga `classifyTicket` com o modo de IA da config).
-9. **Testes de integração** (`api/test/integration/helpers.ts`) passaram a montar o próprio cliente (`createPrismaClient`, log `error`) e os repositórios, porque os singletons dos repositórios saíram.
-10. **Suspeitas (não corrigidas):**
-    - O token de um usuário apagado continua aceito por `requireAuth` em todas as rotas (só o `/me` confere se o usuário existe); conferido na cópia: abrir chamado com esse token responde 500 `internal_error` (chave estrangeira) e listar chamados responde 200 com lista vazia, em vez de 401.
-    - Em `/api/stats`, `untriaged` soma os chamados pendentes e os de triagem `failed` (os dois têm categoria e prioridade nulas).
-
-
-## Tarefa 11 — Correção do legado, etapa 3: integração de IA e ciclo (G7 e G9)
-
-1. **Sugestão de resposta:** a rota só chama `SuggestionService.suggest(user, id)` e responde `{ suggestion }`. O serviço recusa cliente com `DomainError('forbidden', 'Só atendentes e admins podem pedir sugestão')` **antes** de buscar o chamado (cliente em chamado inexistente continua 403), busca o chamado (404), resolve o nome do cliente (`'cliente'` se ele não existe) e chama o gerador injetado. A composição liga o gerador a `suggestReply` de `integrations/ai-client`; a rota e o `createApp` não recebem mais config de IA.
-2. **Modo openai — escolha:** fica um só prompt, o da integração (sistema: "Você é um atendente de suporte educado. Escreva uma resposta curta em português."; usuário: `Cliente: …\nTítulo: …\n\n<descrição>`, igual ao da rota). O texto de sistema que a rota usava ("…resposta curta e educada, em português, para o chamado.") saiu. O **valor** devolvido segue o da rota: o conteúdo como vem, inclusive `null` (`{"suggestion": null}`); a integração deixou de trocar `null` por `''`. Sem chave, o modo openai não foi exercitado; o modo fake devolve o mesmo texto (conferido por teste e pelo roteiro de curl).
-3. **Configuração de IA montada num só ponto** (`aiSettings(config)` em `composition.ts`), usada pela sugestão (API) e pela triagem (worker).
-4. **`HttpError` removido.** Depois desta etapa nenhuma rota lançava mais erro de regra com ele; os erros de protocolo (JSON inválido, Multer, 401 de token, 403 de papel, 404 de rota) já eram respostas diretas e continuam iguais. O teste de `errorHandler` cobre agora a tradução de domínio, Multer, JSON inválido e 500.
-5. **Ciclo desfeito:** `formatTicketRef` foi para `domain/ticket.ts`; `notification-service` importa de lá e `ticket-service` não o reexporta. O teste dele foi para `domain/ticket.test.ts`. A linha `[notificacao] chamado #<8> (<título>) atribuido para <id>` e o momento (depois do update, no assign) não mudaram.
-6. **Fallback `'cliente'`** só é coberto por teste unitário: apagar o cliente de um chamado viola a chave estrangeira, então não dá para montar o caso pela API.
-
-## Tarefa 12 — Correção do legado, etapa 4: tipos, lint e código morto (G1, G2, G10)
-
-1. **`req.user`** é tipado por augmentation do Express em `api/src/http/express.d.ts` (`user: CurrentUser`, não opcional). É preenchido por `requireAuth`, e só as rotas atrás dele o leem. As rotas públicas (`register`, `login`, `health`) não o usam.
-2. **Claims do JWT:** como no legado, `requireAuth` não confere o formato das claims. Payload em texto vira `{}`, e `sub` é tomado como string (`claims.sub as string`, na fronteira de confiança do token assinado por `signToken`). Validar mudaria a resposta para token forjado com o segredo padrão `dev-secret`. Suspeita registrada: token válido sem `sub`/`role` passa pela autenticação.
-3. **`errorHandler`** recebe `Error & { type?: string }`, que é o que o Express entrega (erro de domínio, do multer, do body-parser ou inesperado). O comportamento não mudou.
-4. **`TicketService.getDetails`** lança `Error` explícito se o chamado sumir entre a checagem e a leitura (nada apaga chamado). No legado a rota quebrava ao serializar `null`. A resposta continua 500 `internal_error`; só o texto do log muda.
-5. **Front:** os tipos do contrato HTTP ficam em `web/src/api/tickets.ts` (uniões de status, categoria, prioridade e triagem). **Risco aceito:** as uniões podem divergir entre API e front, e não há teste de contrato que pegue isso.
-6. **Front, erro na tela:** `errorMessage(err)` em `web/src/api/client.ts` devolve `err.message` para `Error` e `''` para o resto. Antes era `undefined`; as telas só mostram o erro quando ele é verdadeiro, então nada muda na tela.
-7. **Removidos:**
-   - `api/src/utils/legacy-sla.ts`, que ninguém importava;
-   - `calculateSlaDeadline`, sem uso e sem teste;
-   - a classe `ApiError` deixou de ser exportada, e `formatCurrency` saiu;
-   - as dependências `lodash` (API) e `axios` (front).
-   No lock do front, cinco pacotes compartilhados com ferramentas de desenvolvimento (`debug`, `ms`, `es-errors`, `function-bind`, `hasown`) só ganharam `"dev": true`; nenhuma versão mudou.
+- **Erros:** um padrão só, `DomainError(code, message)` em `api/src/domain/errors.ts`, com `code` na
+  união `DomainErrorCode` (inclusive `unauthorized` e `forbidden`); o mapa código → status em
+  `api/src/http/errors.ts` é `Record<DomainErrorCode, number>`, então código novo sem status não
+  compila. `HttpError` não existe mais; os erros de protocolo (JSON inválido, Multer, 401 de token,
+  403 de papel, 404 de rota) são respostas diretas. O `errorHandler` recebe `Error & { type?: string }`.
+- **Composição:** `api/src/composition.ts` monta cliente Prisma, repositórios e serviços
+  (`createApiServices`, `createTriageService`); cada processo cria o seu cliente por
+  `createPrismaClient` (log `warn`+`error` em development, `error` fora; o do worker sem opção, como
+  era). A configuração de IA é montada num ponto só (`aiSettings`). `createApp(deps)` recebe serviços,
+  `webOrigins` e `jwtSecret`; cada rota é `createXRoutes(deps)`; `createAuth(jwtSecret)` devolve
+  `requireAuth` e `signToken`. A R5 vigia essa fronteira.
+- **Serviços:** a validação de register/login mora no `AuthService` (recebe `unknown`, mesma ordem e
+  mensagens); a sugestão recusa cliente com `forbidden` antes de buscar o chamado e chama o gerador
+  injetado (um só prompt, o da integração; o valor devolvido pode ser `null`); anexo: tipo
+  `UploadedFile` adaptado por `toUploadedFile` na rota, ordem 404 → 422 → 413 → 415; estatísticas com
+  os três `groupBy` em paralelo; saúde por `HealthRepository`; o worker roda `TriageService.runOnce()`
+  em lotes de 10 com o classificador injetado; `formatTicketRef` em `domain/ticket.ts` (desfez o
+  ciclo); `TicketService.getDetails` lança `Error` se o chamado sumir entre a checagem e a leitura.
+- **Tipos:** `req.user` por augmentation em `api/src/http/express.d.ts` (`user: CurrentUser`, não
+  opcional, lido só atrás de `requireAuth`); no front, `errorMessage(err)` em `web/src/api/client.ts`
+  devolve `err.message` ou `''`.
+- **Testes de integração** (`api/test/integration/helpers.ts`) montam o próprio cliente e os
+  repositórios (os singletons saíram).
+- **Erro de borda em rota:** veja o item 3 de Gates.

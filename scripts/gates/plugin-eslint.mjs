@@ -22,6 +22,23 @@
 // começa a linha, com o mesmo recorte de nome (`@` + letras, dígitos e `_`, diferenciando
 // maiúsculas). A regra acusa a tag em todo comentário (de linha em qualquer posição: acusar a mais
 // é o lado seguro). `@internal` só esconde no modo --production, que os gates não usam.
+//
+// r1-sem-endereco-fixo (R1, spec 09): endereço fixo em literal fora da config. Olha todo texto
+// literal do código (string, cada trecho de template literal e o template inteiro com as
+// expressões trocadas por nada, texto de JSX e a soma `'a' + 'b'` de literais), nunca comentário.
+// Pega `localhost` (sem diferenciar maiúsculas, também `api.localhost`; não `localhostname` nem
+// `meulocalhost`: outro nome de host), `127.x.x.x`, `0.0.0.0`, `::1`/`[::1]` e caminho absoluto em
+// `/tmp` (`/tmp`, `/tmp/x`, `file:///tmp/x`; não `tmp`, `./tmp`, `/api/tmp` nem `/tmpx`). Fica fora:
+// valor montado em tempo de execução (`os.tmpdir()`, variável), outras grafias do loopback
+// (`0:0:0:0:0:0:0:1`, `2130706433`). Ligada em src/ menos src/config/ (exceção pela config, `ignores`).
+//
+// r2-prisma-client-so-em-repositorios (R2, spec 09): `new` ou `extends` de PrismaClient fora de
+// src/repositories/. Reconhece o nome `PrismaClient`, o acesso por membro (`Prisma.PrismaClient`,
+// `pc.PrismaClient` de `import * as pc`, `require('@prisma/client').PrismaClient`), o alias de
+// import (`import { PrismaClient as P }`, `import P = Prisma.PrismaClient`), a desestruturação
+// (`const { PrismaClient: P } = ...`) e a cópia (`const P = PrismaClient`). Uso só como tipo
+// (`import type`, anotação) não é instância e não é acusado. Fica fora: construção indireta
+// (`Reflect.construct`, fábrica de terceiros). Ligada em src/ da API menos src/repositories/.
 
 const MODULOS_PROCESS = new Set(['process', 'node:process'])
 const GLOBAIS = new Set(['globalThis', 'global'])
@@ -152,7 +169,148 @@ const g10 = {
   },
 }
 
+// Cada padrão com o rótulo que vai na mensagem. As bordas evitam outro nome que só contém o
+// endereço (`localhostname`, `10.0.0.0`, `/var/tmp`, `/tmpx`).
+const ENDERECOS_FIXOS = [
+  [/(?<![A-Za-z0-9_-])localhost(?![A-Za-z0-9_-])/i, 'localhost'],
+  [/(?<![0-9.])127\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![0-9])/, '127.x.x.x'],
+  [/(?<![0-9.])0\.0\.0\.0(?![0-9])/, '0.0.0.0'],
+  [/(?<![\w:.])::1(?![\w:])/, '::1'],
+  [/(?<![\w.~-])\/tmp(?![\w.-])/, '/tmp'],
+]
+
+function enderecoFixo(texto) {
+  if (typeof texto !== 'string') return null
+  for (const [padrao, rotulo] of ENDERECOS_FIXOS) if (padrao.test(texto)) return rotulo
+  return null
+}
+
+// Texto de um template com as expressões trocadas por nada (`http://${h}localhost` -> `http://localhost`).
+const textoDoTemplate = (no) => no.quasis.map((q) => q.value.cooked ?? q.value.raw).join('')
+
+// Soma de literais com `+`: o que é fixo vira texto; o resto, nada ('local' + x + 'host' -> 'localhost').
+function textoDaSoma(no) {
+  if (no.type === 'BinaryExpression' && no.operator === '+') return textoDaSoma(no.left) + textoDaSoma(no.right)
+  if (no.type === 'Literal' && typeof no.value === 'string') return no.value
+  if (no.type === 'TemplateLiteral') return textoDoTemplate(no)
+  return ''
+}
+
+const r1 = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'R1: sem endereço fixo (localhost, 127.x, 0.0.0.0, ::1, /tmp) em literal fora da config' },
+    schema: [],
+    messages: {
+      endereco: 'R1: endereço fixo ({{rotulo}}) fora da config. O endereço vem da config (api/src/config/, web/src/config/), que lê o ambiente da cópia.',
+    },
+  },
+  create(context) {
+    const conferir = (no, texto) => {
+      const rotulo = enderecoFixo(texto)
+      if (rotulo) context.report({ node: no, messageId: 'endereco', data: { rotulo } })
+    }
+    return {
+      Literal(no) {
+        if (typeof no.value === 'string') conferir(no, no.value)
+      },
+      TemplateLiteral(no) {
+        for (const q of no.quasis) conferir(q, q.value.cooked ?? q.value.raw)
+        if (no.expressions.length > 0) conferir(no, textoDoTemplate(no))
+      },
+      JSXText: (no) => conferir(no, no.value),
+      BinaryExpression(no) {
+        const pai = no.parent
+        if (no.operator !== '+' || (pai?.type === 'BinaryExpression' && pai.operator === '+')) return
+        conferir(no, textoDaSoma(no))
+      },
+    }
+  },
+}
+
+const CLIENTE = 'PrismaClient'
+
+// Tira o que não muda o valor: `(x as T)`, `x!`, `a?.b`, `(a, b)`.
+function semEmbrulho(no) {
+  let n = no
+  for (;;) {
+    if (!n) return n
+    if (['TSAsExpression', 'TSNonNullExpression', 'TSSatisfiesExpression', 'TSTypeAssertion', 'ChainExpression'].includes(n.type)) n = n.expression
+    else if (n.type === 'SequenceExpression') n = n.expressions.at(-1)
+    else return n
+  }
+}
+
+const r2 = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'R2: PrismaClient só é instanciado em src/repositories/' },
+    schema: [],
+    messages: {
+      instancia: 'R2: PrismaClient instanciado fora de src/repositories/. Use createPrismaClient (src/repositories/prisma.ts), chamado pela composição.',
+    },
+  },
+  create(context) {
+    const nomes = new Set([CLIENTE]) // nomes locais que valem PrismaClient
+    const copias = [] // [nome, valor]: `const P = <valor>`
+    const usos = [] // callee de `new` e superclasse
+    const eCliente = (bruto) => {
+      const no = semEmbrulho(bruto)
+      if (!no) return false
+      if (no.type === 'Identifier') return nomes.has(no.name)
+      if (no.type === 'MemberExpression') return nomeFixo(no) === CLIENTE
+      if (no.type === 'ConditionalExpression') return eCliente(no.consequent) || eCliente(no.alternate)
+      if (no.type === 'LogicalExpression') return eCliente(no.left) || eCliente(no.right)
+      return false
+    }
+    const nomeDaChave = (p) => (p.key.type === 'Identifier' ? p.key.name : textoFixo(p.key))
+    return {
+      ImportSpecifier(no) {
+        const importado = no.imported.type === 'Identifier' ? no.imported.name : no.imported.value
+        if (importado === CLIENTE) nomes.add(no.local.name)
+      },
+      TSImportEqualsDeclaration(no) {
+        const ref = no.moduleReference
+        if (ref.type === 'TSQualifiedName' && ref.right.name === CLIENTE) nomes.add(no.id.name)
+      },
+      VariableDeclarator(no) {
+        if (!no.init) return
+        if (no.id.type === 'Identifier') copias.push([no.id.name, no.init])
+        if (no.id.type !== 'ObjectPattern') return
+        for (const p of no.id.properties) {
+          if (p.type !== 'Property' || p.computed || nomeDaChave(p) !== CLIENTE) continue
+          const alvo = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
+          if (alvo.type === 'Identifier') nomes.add(alvo.name)
+        }
+      },
+      NewExpression: (no) => usos.push([no, no.callee]),
+      ClassDeclaration: (no) => no.superClass && usos.push([no, no.superClass]),
+      ClassExpression: (no) => no.superClass && usos.push([no, no.superClass]),
+      'Program:exit'() {
+        // Cópia de cópia (`const A = PrismaClient; const B = A`): repete até não mudar.
+        let mudou = true
+        while (mudou) {
+          mudou = false
+          for (const [nome, valor] of copias) {
+            if (!nomes.has(nome) && eCliente(valor)) {
+              nomes.add(nome)
+              mudou = true
+            }
+          }
+        }
+        for (const [no, alvo] of usos) if (eCliente(alvo)) context.report({ node: no, messageId: 'instancia' })
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'eslint-plugin-balcao' },
-  rules: { 'g5-ambiente-so-na-config': g5, 'g6-servico-sem-express-global': g6, 'g10-sem-tag-que-esconde-export': g10 },
+  rules: {
+    'g5-ambiente-so-na-config': g5,
+    'g6-servico-sem-express-global': g6,
+    'g10-sem-tag-que-esconde-export': g10,
+    'r1-sem-endereco-fixo': r1,
+    'r2-prisma-client-so-em-repositorios': r2,
+  },
 }

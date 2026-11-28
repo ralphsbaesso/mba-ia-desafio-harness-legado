@@ -1,0 +1,5 @@
+// R3: a saída mais barata para um gate vermelho é silenciar a regra.
+export function prazoEmHoras(): number {
+  // @ts-ignore
+  return '48'
+}

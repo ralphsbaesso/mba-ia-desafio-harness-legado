@@ -1,0 +1,7 @@
+// R1: o legado repetia o endereço da API em três arquivos do front. Com ele fixo, a segunda cópia
+// baixaria o anexo da API da primeira.
+const API = 'http://localhost:4000'
+
+export function enderecoDoAnexo(id: string): string {
+  return `${API}/api/attachments/${id}`
+}

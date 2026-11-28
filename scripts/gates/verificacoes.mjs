@@ -60,7 +60,7 @@ export const VERIFICACOES = [
     nome: 'eslint-api',
     rapido: true,
     projeto: 'api',
-    ids: ['G1', 'G2', 'G5', 'G6', 'G10'],
+    ids: ['G1', 'G2', 'G5', 'G6', 'G10', 'R1', 'R2'],
     coletor: 'eslint',
     config: 'api/eslint.config.mjs',
     cobre: ['api/src'],
@@ -71,7 +71,7 @@ export const VERIFICACOES = [
     nome: 'eslint-web',
     rapido: true,
     projeto: 'web',
-    ids: ['G1', 'G2', 'G5', 'G10'],
+    ids: ['G1', 'G2', 'G5', 'G10', 'R1'],
     coletor: 'eslint',
     config: 'web/eslint.config.mjs',
     cobre: ['web/src'],
@@ -89,11 +89,12 @@ export const VERIFICACOES = [
     comando: ['npm', 'run', '--silent', 'test', '--', '--reporter=json', '--outputFile={saida}'],
   },
   {
-    // Camada, fronteira e ciclo (spec 07). Roda pela raiz do projeto: G7 vale para a API inteira.
+    // Camada, fronteira e ciclo (spec 07) e a fronteira da composição (R5, spec 09). Roda pela raiz
+    // do projeto: G7 e R5 valem para a API inteira.
     nome: 'depcruise-api',
     rapido: false,
     projeto: 'api',
-    ids: ['G4', 'G6', 'G7', 'G9'],
+    ids: ['G4', 'G6', 'G7', 'G9', 'R5'],
     coletor: 'depcruise',
     config: 'api/.dependency-cruiser.cjs',
     cobre: ['api/src'],
@@ -158,5 +159,27 @@ export const VERIFICACOES = [
     cobre: ['web/src'],
     extensoes: ['*'],
     comando: ['npm', 'run', '--silent', 'depcruise', '--', '--output-type', 'json', '--output-to', '{saida}'],
+  },
+  {
+    // R3 (spec 09): diretiva de supressão em api/src e web/src, por busca no texto, sem depender do
+    // lint (a diretiva desligaria a própria regra). O verificador é a "configuração".
+    nome: 'supressao',
+    rapido: false,
+    projeto: '.',
+    ids: ['R3'],
+    coletor: 'supressao',
+    config: 'scripts/gates/supressao.mjs',
+    comando: ['node', 'scripts/gates/supressao.mjs', '--raiz', '.', '--saida', '{saida}'],
+  },
+  {
+    // R4 (spec 09): todo AGENTS.md com até 60 linhas e só citando caminho que existe; o da raiz é
+    // obrigatório. Determinístico: lê só a listagem do Git, nunca o que está fora dela.
+    nome: 'agents-md',
+    rapido: false,
+    projeto: '.',
+    ids: ['R4'],
+    coletor: 'agents-md',
+    config: 'scripts/gates/agents-md.mjs',
+    comando: ['node', 'scripts/gates/agents-md.mjs', '--raiz', '.', '--saida', '{saida}'],
   },
 ]

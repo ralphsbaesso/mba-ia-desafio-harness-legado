@@ -27,7 +27,7 @@ Trocar a documentação que mente por um índice curto e verdadeiro, com o detal
 
 6. `docs/ambiente.md`: como funciona a subida e a derrubada, o isolamento por cópia, a pasta `.balcao/`, as variáveis de ambiente e a solução de problemas.
 7. `docs/arquitetura.md`: as camadas da API e do front, o sentido das dependências, onde entra cada tipo de código novo e como os erros de domínio viram respostas HTTP.
-8. `docs/gates.md`: cada regra (G1 a G10 e R1 a R4), a ferramenta, a configuração e como reproduzir uma violação (criado na spec 09 e revisado aqui).
+8. `docs/gates.md`: cada regra (G1 a G10 e R1 a R5), a ferramenta, a configuração e como reproduzir uma violação (criado na spec 09 e revisado aqui).
 9. `docs/INDEX.md` lista todos os documentos de `docs/`, com uma linha de descrição cada.
 10. Nenhum documento cita comando, porta fixa ou caminho que não exista. As afirmações do `CLAUDE.md` legado só são aproveitadas depois de conferidas contra o repositório.
 

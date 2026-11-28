@@ -14,7 +14,7 @@
 | [specs/06-gates-orquestrador.md](specs/06-gates-orquestrador.md) | Comando de gates, formato de saída e regras G1 a G3 |
 | [specs/07-gates-arquitetura.md](specs/07-gates-arquitetura.md) | Regras de camada, fronteira e ciclo (G4 a G9) |
 | [specs/08-gates-codigo-morto.md](specs/08-gates-codigo-morto.md) | Arquivo, export e dependência sem uso (G10) |
-| [specs/09-regras-proprias.md](specs/09-regras-proprias.md) | Regras próprias R1 a R4 e exemplos de violação |
+| [specs/09-regras-proprias.md](specs/09-regras-proprias.md) | Regras próprias R1 a R5 e exemplos de violação |
 | [specs/10-correcao-do-legado.md](specs/10-correcao-do-legado.md) | Refatoração do código para passar nos gates |
 | [specs/11-hook-pre-commit.md](specs/11-hook-pre-commit.md) | Hook do Git com tipo e lint |
 | [specs/12-documentacao-para-agentes.md](specs/12-documentacao-para-agentes.md) | `AGENTS.md`, `CLAUDE.md` e detalhe em `docs/` |
@@ -27,6 +27,8 @@
 | Documento | Assunto |
 |---|---|
 | [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
+| [gates.md](gates.md) | Regras G1 a G10 e R1 a R5: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída |
+| [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências, limites conhecidos e suspeitas para o dono do repositório reavaliar |
 
 ## Ordem de execução
 

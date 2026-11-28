@@ -1,4 +1,4 @@
-// Coletor do dependency-cruiser (`--output-type json --output-to`), gates G4, G6, G7, G8 e G9.
+// Coletor do dependency-cruiser (`--output-type json --output-to`), gates G4, G6, G7, G8, G9 e R5.
 // Cada violação vira `<ID> <arquivo que contém o import>`, com o ID do mapa em regras-depcruise.mjs;
 // numa violação de ciclo, todos os arquivos do ciclo saem. A lista `modules` da saída é o que a
 // guarda de cobertura compara com os arquivos de src/.

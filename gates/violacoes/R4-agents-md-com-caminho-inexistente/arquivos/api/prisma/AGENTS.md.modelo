@@ -1,0 +1,4 @@
+# Banco
+
+- Para recriar o banco do zero, rode `./scripts/recriar-banco.sh`.
+- O esquema fica em `api/prisma/schema.prisma`.

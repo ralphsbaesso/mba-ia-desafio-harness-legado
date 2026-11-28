@@ -1,0 +1,9 @@
+// R2: o worker do legado criava o próprio cliente, com outro pool de conexões e por fora da
+// camada de dados.
+import { PrismaClient } from '@prisma/client'
+
+const banco = new PrismaClient()
+
+export async function contarAnexos(): Promise<number> {
+  return banco.attachment.count()
+}

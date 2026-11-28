@@ -224,7 +224,7 @@ test('vitest: sem JSON (não executou) vira G3 na config', () => {
   assert.deepEqual(linhas(vitest(testes({ codigo: 127, log: 'sh: 1: vitest: not found' }))), ['G3 api/vitest.config.mts'])
 })
 
-// --- dependency-cruiser (G4, G6, G7, G8, G9)
+// --- dependency-cruiser (G4, G6, G7, G8, G9 e R5; os padrões da R5 estão em regras-proprias.test.mjs)
 
 const dc = (projeto, extra) => {
   const v = VERIFICACOES.find((x) => x.coletor === 'depcruise' && x.projeto === projeto)
@@ -273,7 +273,7 @@ test('depcruise: guarda acusa arquivo de src/ fora da análise, por ID da verifi
 
 test('depcruise: sem o binário (sem JSON) sai uma violação por ID no arquivo de configuração', () => {
   const r = depcruise(dc('api', { codigo: 127, log: 'sh: 1: depcruise: not found\n' }))
-  assert.deepEqual(linhas(r), ['G4 api/.dependency-cruiser.cjs', 'G6 api/.dependency-cruiser.cjs', 'G7 api/.dependency-cruiser.cjs', 'G9 api/.dependency-cruiser.cjs'])
+  assert.deepEqual(linhas(r), ['G4 api/.dependency-cruiser.cjs', 'G6 api/.dependency-cruiser.cjs', 'G7 api/.dependency-cruiser.cjs', 'G9 api/.dependency-cruiser.cjs', 'R5 api/.dependency-cruiser.cjs'])
   assert.match(r[0].detalhe, /não executou.*depcruise: not found/)
 })
 
@@ -630,6 +630,21 @@ test('executor: coletor que quebra ou devolve fora do contrato vira violação p
     assert.deepEqual(linhas(r), ['G3 api/vitest.config.mts'])
     assert.match(r[0].detalhe, /fora do contrato/)
   }
+})
+
+test('executor: coletor que nunca responde vira violação por ID e não impede as outras verificações', async () => {
+  const pendurado = { nome: 'p', projeto: '.', ids: ['R3', 'R4'], coletor: 'pendurado', config: 'scripts/gates/supressao.mjs', comando: [] }
+  const normal = { nome: 'n', projeto: '.', ids: ['G3'], coletor: 'normal', config: 'api/vitest.config.mts', comando: [] }
+  const ex = { codigo: 0, log: '/nao/existe.log', json: '/nao/existe.json', prazoEsgotado: false }
+  const inicio = Date.now()
+  const [a, b] = await Promise.all([
+    coletarUma(pendurado, RAIZ, ex, () => new Promise(() => {}), 50),
+    coletarUma(normal, RAIZ, ex, async () => ({ coletar: () => [{ id: 'G3', arquivo: 'api/src/a.test.ts', detalhe: 'x' }] }), 50),
+  ])
+  assert.ok(Date.now() - inicio < 5000)
+  assert.deepEqual(linhas(a), ['R3 scripts/gates/supressao.mjs', 'R4 scripts/gates/supressao.mjs'])
+  assert.match(a[0].detalhe, /não respondeu em 0\.05 s/)
+  assert.deepEqual(linhas(b), ['G3 api/src/a.test.ts'])
 })
 
 test('executor: erro interno sai com código 3 e diz que o resultado não vale', (t) => {

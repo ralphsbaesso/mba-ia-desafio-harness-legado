@@ -51,10 +51,19 @@ export default [
   },
   {
     // G5: o ambiente (`process`) só é lido em src/config/; o resto recebe a config pronta.
+    // R1: endereço fixo (localhost, 127.x, 0.0.0.0, ::1, /tmp) só na config, que tem os padrões.
     files: ['src/**/*'],
     ignores: ['src/config/**'],
     plugins: { balcao },
-    rules: { 'balcao/g5-ambiente-so-na-config': 'error' },
+    rules: { 'balcao/g5-ambiente-so-na-config': 'error', 'balcao/r1-sem-endereco-fixo': 'error' },
+  },
+  {
+    // R2: PrismaClient só é instanciado na camada de dados (src/repositories/prisma.ts). prisma/ e
+    // test/ ficam fora de propósito: são entradas de linha de comando e de teste.
+    files: ['src/**/*'],
+    ignores: ['src/repositories/**'],
+    plugins: { balcao },
+    rules: { 'balcao/r2-prisma-client-so-em-repositorios': 'error' },
   },
   {
     // G6: serviço não usa o namespace global Express (tipos de express/multer sem import).

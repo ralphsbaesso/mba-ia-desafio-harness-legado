@@ -8,4 +8,10 @@ export const REGRAS = {
   'g7-openai-so-em-integrations': 'G7',
   'g8-web-sem-api': 'G8',
   'g9-sem-ciclo': 'G9',
+  // Regra própria da spec 09 (fronteira da composição e das integrações).
+  'r5-integracoes-so-na-composicao': 'R5',
+  'r5-fabrica-prisma-so-na-composicao': 'R5',
+  'r5-express-so-em-http': 'R5',
+  'r5-composicao-sem-http-nem-jobs': 'R5',
+  'r5-composicao-so-nas-entradas': 'R5',
 }

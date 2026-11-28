@@ -14,6 +14,8 @@
 //     quebrados links simbólicos quebrados nas pastas `cobre` (qualquer extensão)
 //     opcoes   opções da verificação (verificacoes.mjs)
 // `arquivo` sai sempre relativo à raiz, com "/".
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 
 const LIMITE_DETALHE = 400
@@ -72,4 +74,40 @@ export function foraDaAnalise(entrada, vistos, id, oQue) {
 // chega a abortar), então ele mesmo é a violação.
 export function linksQuebrados(entrada, id) {
   return (entrada.quebrados ?? []).map((arquivo) => ({ id, arquivo, detalhe: 'link simbólico quebrado (nenhuma ferramenta consegue analisar)' }))
+}
+
+// Arquivos das pastas cobertas, rastreados ou novos (respeitando o .gitignore): `fontes` com as
+// extensões pedidas (sem diferenciar maiúsculas; '*' = todo arquivo) e `quebrados`, links
+// simbólicos sem destino.
+// Sem `cobre`, não há guarda. Se o git falha, fontes = null (a guarda acusa).
+export function listarFontes(raiz, cobre, extensoes = []) {
+  if (!cobre || cobre.length === 0) return { fontes: undefined, quebrados: [] }
+  let lista
+  try {
+    lista = execFileSync('git', ['-C', raiz, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...cobre], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 60_000, // git preso (trava de índice, disco) vira "listagem falhou", não trava os gates
+    })
+  } catch {
+    return { fontes: null, quebrados: [] }
+  }
+  const ext = extensoes.includes('*') ? /(?:)/ : new RegExp(`\\.(${extensoes.join('|')})$`, 'i')
+  const fontes = []
+  const quebrados = []
+  for (const f of new Set(lista.split('\0'))) {
+    if (!f) continue
+    const absoluto = path.join(raiz, f)
+    let existe = false
+    let eLink = false
+    try {
+      eLink = fs.lstatSync(absoluto).isSymbolicLink()
+      existe = fs.statSync(absoluto).isFile()
+    } catch {
+      // apagado (ainda no índice) ou link quebrado
+    }
+    if (eLink && !existe) quebrados.push(f)
+    else if (existe && ext.test(f)) fontes.push(f)
+  }
+  return { fontes: fontes.sort(), quebrados: quebrados.sort() }
 }

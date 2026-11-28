@@ -13,7 +13,7 @@ Provar a entrega executando, de ponta a ponta, o fluxo público do avaliador des
    3. chamado "Fatura em dobro, urgente" na `copia-a`, triado em até 15 s como Financeiro / Urgente; anexo `.txt` presente só na pasta de anexos da `copia-a`; a `copia-b` não lista o chamado e tria os próprios;
    4. suíte `blackbox/` do repositório base (clonada de `https://github.com/devfullcycle/mba-ia-desafio-harness-legado`) contra as duas cópias;
    5. `./scripts/gates.sh` passa; `bash kit-gates/verificar.sh . "./scripts/gates.sh"` termina com código 0; violações extras, escritas à mão com outros nomes e outras formas, são barradas (pelo menos uma por regra, G1 a G10);
-   6. os exemplos das regras próprias (R1 a R4) fazem os gates falhar;
+   6. os exemplos das regras próprias (R1 a R5) fazem os gates falhar;
    7. o hook bloqueia o commit com erro de tipo e o commit com variável sem uso;
    8. a busca por supressões não encontra nada, e nenhuma configuração exclui arquivo de `api/src/` ou `web/src/`;
    9. derrubar a `copia-b` não afeta a `copia-a`; a `copia-b` sobe de novo; as duas são derrubadas;

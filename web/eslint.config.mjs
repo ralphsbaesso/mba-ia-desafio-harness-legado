@@ -53,9 +53,10 @@ export default [
   },
   {
     // G5: o ambiente (`import.meta`) só é lido em src/config/; o resto importa a config pronta.
+    // R1: endereço fixo (localhost, 127.x, 0.0.0.0, ::1, /tmp) só na config, que tem o padrão.
     files: ['src/**/*'],
     ignores: ['src/config/**'],
     plugins: { balcao },
-    rules: { 'balcao/g5-ambiente-so-na-config': 'error' },
+    rules: { 'balcao/g5-ambiente-so-na-config': 'error', 'balcao/r1-sem-endereco-fixo': 'error' },
   },
 ]

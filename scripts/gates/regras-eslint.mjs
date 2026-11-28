@@ -11,4 +11,7 @@ export const REGRAS = {
   'balcao/g6-servico-sem-express-global': 'G6',
   // Tag JSDoc que faz o knip ignorar export sem uso: é G10 no arquivo.
   'balcao/g10-sem-tag-que-esconde-export': 'G10',
+  // Regras próprias da spec 09 que o lint acusa (por isso entram no --rapido).
+  'balcao/r1-sem-endereco-fixo': 'R1',
+  'balcao/r2-prisma-client-so-em-repositorios': 'R2',
 }

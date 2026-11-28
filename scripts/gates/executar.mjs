@@ -4,11 +4,12 @@
 // com prazo, passa a saída de cada uma ao seu coletor e imprime: o detalhe de cada violação, o
 // bloco final (uma linha `<ID> <arquivo>` por violação, ordenada e sem repetição) e o resumo.
 // Saída: 0 sem violação; 1 com violação; 3 erro interno do executor (o resultado não vale).
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { listarFontes } from './comum.mjs'
 import { VERIFICACOES } from './verificacoes.mjs'
 
 const PRAZO_PADRAO = 300 // segundos
@@ -29,40 +30,9 @@ function lerSeExistir(arquivo) {
   }
 }
 
-// Arquivos das pastas cobertas, rastreados ou novos (respeitando o .gitignore): `fontes` com as
-// extensões pedidas (sem diferenciar maiúsculas; '*' = todo arquivo) e `quebrados`, links
-// simbólicos sem destino.
-// Sem `cobre`, não há guarda. Se o git falha, fontes = null (a guarda acusa).
-export function listarFontes(raiz, cobre, extensoes = []) {
-  if (!cobre || cobre.length === 0) return { fontes: undefined, quebrados: [] }
-  let lista
-  try {
-    lista = execFileSync('git', ['-C', raiz, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...cobre], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    })
-  } catch {
-    return { fontes: null, quebrados: [] }
-  }
-  const ext = extensoes.includes('*') ? /(?:)/ : new RegExp(`\\.(${extensoes.join('|')})$`, 'i')
-  const fontes = []
-  const quebrados = []
-  for (const f of new Set(lista.split('\0'))) {
-    if (!f) continue
-    const absoluto = path.join(raiz, f)
-    let existe = false
-    let eLink = false
-    try {
-      eLink = fs.lstatSync(absoluto).isSymbolicLink()
-      existe = fs.statSync(absoluto).isFile()
-    } catch {
-      // apagado (ainda no índice) ou link quebrado
-    }
-    if (eLink && !existe) quebrados.push(f)
-    else if (existe && ext.test(f)) fontes.push(f)
-  }
-  return { fontes: fontes.sort(), quebrados: quebrados.sort() }
-}
+// listarFontes (a listagem da guarda de cobertura) mora em comum.mjs, porque os verificadores R3 e R4
+// também a usam e não podem importar este módulo (ele é o principal, com await no topo).
+export { listarFontes }
 
 // Bloco final: `<ID> <arquivo>`, sem repetição, em ordem de bytes (igual a LC_ALL=C sort -u).
 export function consolidar(registros) {
@@ -140,33 +110,56 @@ function registroValido(r) {
 
 const carregarColetor = (nome) => import(new URL(`./${nome}.mjs`, import.meta.url))
 
-// Converte a execução em registros. Prazo esgotado, coletor que quebra ou que devolve algo fora
-// do contrato: uma violação por ID da verificação, no arquivo de config. Nunca some.
-export async function coletarUma(v, raiz, execucao, carregar = carregarColetor) {
+const PRAZO_COLETOR = 30_000 // ms para carregar e rodar um coletor
+
+class ColetorSemResposta extends Error {}
+
+// Corre a promessa contra um prazo. O timer também mantém o laço de eventos vivo: um import que
+// nunca resolve (import circular com este módulo, que tem await no topo, por exemplo) não derruba o
+// processo com código 13 sem lista; vira violação.
+function comPrazo(promessa, ms) {
+  let relogio
+  const estouro = new Promise((_, rejeitar) => {
+    relogio = setTimeout(() => rejeitar(new ColetorSemResposta()), ms)
+  })
+  return Promise.race([promessa, estouro]).finally(() => clearTimeout(relogio))
+}
+
+// Converte a execução em registros. Prazo esgotado, coletor que não responde, que quebra ou que
+// devolve algo fora do contrato: uma violação por ID da verificação, no arquivo de config. Nunca some.
+export async function coletarUma(v, raiz, execucao, carregar = carregarColetor, prazoColetor = PRAZO_COLETOR) {
   const falha = (detalhe) => v.ids.map((id) => ({ id, arquivo: v.config, detalhe }))
   if (execucao.prazoEsgotado) {
     return falha(`não executou: prazo esgotado (${execucao.prazo} s); o comando foi encerrado. Veja ${path.basename(execucao.log)}`)
   }
   try {
-    const { coletar } = await carregar(v.coletor)
-    const { fontes, quebrados } = listarFontes(raiz, v.cobre, v.extensoes)
-    const registros = coletar({
-      raiz,
-      projeto: v.projeto,
-      ids: v.ids,
-      config: v.config,
-      codigo: execucao.codigo,
-      saida: lerSeExistir(execucao.json),
-      log: lerSeExistir(execucao.log) ?? '',
-      fontes,
-      quebrados,
-      opcoes: v.opcoes ?? {},
-    })
+    const registros = await comPrazo(
+      (async () => {
+        const { coletar } = await carregar(v.coletor)
+        const { fontes, quebrados } = listarFontes(raiz, v.cobre, v.extensoes)
+        return coletar({
+          raiz,
+          projeto: v.projeto,
+          ids: v.ids,
+          config: v.config,
+          codigo: execucao.codigo,
+          saida: lerSeExistir(execucao.json),
+          log: lerSeExistir(execucao.log) ?? '',
+          fontes,
+          quebrados,
+          opcoes: v.opcoes ?? {},
+        })
+      })(),
+      prazoColetor,
+    )
     if (!Array.isArray(registros) || !registros.every(registroValido)) {
       return falha(`coletor ${v.coletor} devolveu registros fora do contrato { id, arquivo, detalhe }`)
     }
     return registros
   } catch (e) {
+    if (e instanceof ColetorSemResposta) {
+      return falha(`coletor ${v.coletor} não respondeu em ${prazoColetor / 1000} s (import pendurado ou circular?); o resultado desta verificação não vale`)
+    }
     return falha(`coletor ${v.coletor} quebrou: ${String(e?.message ?? e).split('\n')[0]}`)
   }
 }

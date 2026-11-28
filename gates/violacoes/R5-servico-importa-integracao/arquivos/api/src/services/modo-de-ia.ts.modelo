@@ -1,0 +1,7 @@
+// R5: o serviço volta a depender da integração em vez de recebê-la injetada pela composição.
+// Mesmo só de tipo, o import amarra o serviço ao adaptador.
+import type { AiSettings } from '../integrations/ai-client'
+
+export function modoDeIa(settings: AiSettings): string {
+  return settings.mode
+}

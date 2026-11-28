@@ -31,7 +31,7 @@ Instalar o harness: ambiente que sobe sozinho por cópia, gates, hook, documenta
 | Ferramentas de gate | `tsc`, ESLint (typescript-eslint), vitest, dependency-cruiser, knip |
 | Onde ficam as ferramentas | `devDependencies` de `api/` e de `web/` (não há `package.json` na raiz), cada uma exposta por um script npm do projeto (`typecheck`, `lint`, `depcruise`, `knip`), que o `gates.sh` chama. Assim o knip enxerga o uso delas. |
 | Host | o front escuta em `127.0.0.1`; a API continua escutando como hoje (`listen(porta)`, todas as interfaces), porque mudar isso seria mudar comportamento; a sonda de porta enxerga os dois casos. A saúde é sondada em `127.0.0.1`, os endereços informados usam `http://localhost:<porta>` e o CORS aceita as duas formas da origem do front da cópia |
-| Regras próprias | R1 endereço fixo, R2 PrismaClient, R3 supressão, R4 AGENTS.md |
+| Regras próprias | R1 endereço fixo, R2 PrismaClient, R3 supressão, R4 AGENTS.md, R5 fronteira da composição |
 | Hook | `.githooks/pre-commit` via `core.hooksPath`, rodando tipo e lint |
 
 ## Linha de base
