@@ -18,7 +18,7 @@ Conferir automaticamente o que hoje é conferido à mão em `docs/incidentes.md`
 5. Roda nos gates completos; não entra no `--rapido`.
 6. Limite declarado em `docs/gates.md#r7`: a regra confere que o commit toca o arquivo, não que a mudança seja a descrita.
 7. Exemplo de violação em `gates/violacoes/R7-*/` e `./scripts/violacao.sh R7 aplicar|desfazer`; testes com repositórios Git temporários: entrada sem linha de commit, linha de tabela sem entrada, hash inexistente, hash não ancestral, arquivo não alterado pelo commit, clone raso, `GIT_DIR` herdado apontando para outro repositório, worktree.
-8. `docs/gates.md` (seção `r7`), `README.md` e o parágrafo de abertura de `docs/incidentes.md` são atualizados. O item 4 de "Gates" sai de `docs/pontos-em-aberto.md`.
+8. `docs/gates.md` (seção `r7`), `README.md` e o parágrafo de abertura de `docs/incidentes.md` são atualizados. O item "Nada confere automaticamente o registro de incidentes" de "Gates" sai de `docs/pontos-em-aberto.md`.
 
 ## Critérios de aceite
 

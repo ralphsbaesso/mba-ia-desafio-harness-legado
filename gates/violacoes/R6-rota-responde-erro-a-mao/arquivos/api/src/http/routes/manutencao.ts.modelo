@@ -1,0 +1,14 @@
+// R6: a rota monta a resposta de erro à mão (status e corpo próprios) em vez de lançar DomainError,
+// e o erro escapa do formato {error, message} e do mapa de status de api/src/http/errors.ts. O nome
+// do parâmetro não importa: a regra acha o objeto de resposta pela posição.
+import { Router } from 'express'
+
+export function createManutencaoRoutes() {
+  const router = Router()
+
+  router.get('/', (_req, resposta) => {
+    resposta.status(503).json({ error: 'em_manutencao', message: 'Volte mais tarde' })
+  })
+
+  return router
+}

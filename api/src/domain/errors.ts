@@ -8,6 +8,7 @@ export type DomainErrorCode =
   | 'email_taken'
   | 'invalid_credentials'
   | 'unauthorized'
+  | 'db_unavailable'
 
 export class DomainError extends Error {
   constructor(

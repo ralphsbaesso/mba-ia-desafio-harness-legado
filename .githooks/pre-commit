@@ -4,7 +4,7 @@
 # O que roda: ./scripts/gates.sh --rapido, que são os gates de TIPO e de LINT em api/ e web/:
 #   G1  tipos: tsc --noEmit (api/tsconfig.json, api/tsconfig.dts.json, web/tsconfig.json)
 #   G2  lint:  ESLint + typescript-eslint, sem erro nem warning (api/ e web/)
-# O mesmo lint também acusa G5, G6 (express global), G10 (tag que esconde export), R1 e R2.
+# O mesmo lint também acusa G5, G6 (express global), G10 (tag que esconde export), R1, R2 e R6.
 # Testes, regras de import (dependency-cruiser), knip, R3, R4 e R5 ficam no gate completo:
 # ./scripts/gates.sh. Detalhe de cada regra: docs/gates.md.
 #

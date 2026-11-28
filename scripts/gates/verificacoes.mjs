@@ -60,7 +60,7 @@ export const VERIFICACOES = [
     nome: 'eslint-api',
     rapido: true,
     projeto: 'api',
-    ids: ['G1', 'G2', 'G5', 'G6', 'G10', 'R1', 'R2'],
+    ids: ['G1', 'G2', 'G5', 'G6', 'G10', 'R1', 'R2', 'R6'],
     coletor: 'eslint',
     config: 'api/eslint.config.mjs',
     cobre: ['api/src'],

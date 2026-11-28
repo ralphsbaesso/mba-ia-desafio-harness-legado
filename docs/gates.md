@@ -4,7 +4,8 @@
 violação. Achou `G6 api/src/services/x.ts` na saída? Clique no ID na tabela abaixo: cada seção diz o
 que a regra exige, por quê, com que ferramenta, o que pega, o que fica de fora por decisão e como
 reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arquitetura.md),
-[08](specs/08-gates-codigo-morto.md) e [09](specs/09-regras-proprias.md).
+[08](specs/08-gates-codigo-morto.md), [09](specs/09-regras-proprias.md) e
+[18](specs/18-regra-r6-erro-em-rota.md).
 
 | ID | Invariante | Ferramenta | Configuração |
 |---|---|---|---|
@@ -23,6 +24,7 @@ reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arq
 | [R3](#r3) | Nenhum comentário de supressão | verificador Node | `scripts/gates/supressao.mjs` |
 | [R4](#r4) | Todo `AGENTS.md` curto e verdadeiro | verificador Node | `scripts/gates/agents-md.mjs` |
 | [R5](#r5) | Fronteiras da composição: integração, cliente Prisma e express | dependency-cruiser | `api/.dependency-cruiser.cjs` |
+| [R6](#r6) | Rota não monta resposta de erro: erro sai por `DomainError` | ESLint (regra própria) | `scripts/gates/plugin-eslint.mjs` |
 
 O mapa regra da ferramenta → ID é explícito: `scripts/gates/regras-eslint.mjs` (ESLint) e
 `scripts/gates/regras-depcruise.mjs` (dependency-cruiser, nome da regra começando pelo ID). Uma regra
@@ -48,7 +50,7 @@ Código de saída: 0 sem violação; 1 com violação; 2 opção desconhecida; 3
 
 ## Como ler a saída
 
-1. A lista das verificações, cada uma com os IDs que guarda (`eslint-api (G1, G2, G5, G6, G10, R1, R2)`).
+1. A lista das verificações, cada uma com os IDs que guarda (`eslint-api (G1, G2, G5, G6, G10, R1, R2, R6)`).
 2. Para cada verificação com problema, um bloco `--- <verificação> (IDs): N ocorrência(s)` com uma
    linha por ocorrência: `<ID> <arquivo>  <linha>:<coluna> <regra da ferramenta> <mensagem>`. É aqui
    que está o que corrigir.
@@ -69,7 +71,7 @@ caminho). Pastas com mais de 1 h são apagadas na execução seguinte; duas exec
 mesma cópia não se atropelam. `.balcao/` é ignorada pelo Git.
 
 **Modo rápido.** `--rapido` roda as verificações marcadas com `rapido: true`: os `tsc` e os
-ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1 e R2, esses IDs aparecem no rápido;
+ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1, R2 e R6, esses IDs aparecem no rápido;
 G3, G4, G7, G8, G9, o resto de G10, R3, R4 e R5 só no completo. O rápido é definido por verificação,
 não por ID.
 
@@ -78,7 +80,7 @@ não por ID.
 Spec [11](specs/11-hook-pre-commit.md). `.githooks/pre-commit` roda `./scripts/gates.sh --rapido` na
 raiz da worktree do commit e bloqueia o commit quando ele sai com código diferente de 0: G1, tipos
 (`tsc`), e G2, lint (ESLint), em `api/` e `web/`, mais o que o mesmo lint acusa (G5, G6, G10 de tag,
-R1, R2). Leva poucos segundos com `node_modules` instalado; não sobe ambiente, não usa banco e não pega
+R1, R2, R6). Leva poucos segundos com `node_modules` instalado; não sobe ambiente, não usa banco e não pega
 a trava da cópia, então funciona com a cópia derrubada. Commit aceito mostra
 `pre-commit: tipos e lint ok (N s) · gates completos: ./scripts/gates.sh`; bloqueado, a saída normal
 dos gates (detalhe, lista `<ID> <arquivo>`, resumo) e as linhas do hook: que o commit não foi feito e
@@ -363,7 +365,7 @@ e dependency-cruiser).
 
 ## Exemplos
 
-As regras próprias (R1 a R5) protegem o que foi descoberto no Balcão e que as dez invariantes não
+As regras próprias (R1 a R6) protegem o que foi descoberto no Balcão e que as dez invariantes não
 cobrem. Cada uma tem um exemplo de violação versionado em `gates/violacoes/`, no formato do
 `kit-gates/` (pasta com `manifesto` e `arquivos/<caminho>.modelo`; o `.modelo` impede que qualquer
 ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versionado.
@@ -551,10 +553,44 @@ ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versi
   importa o tipo da integração → `R5 api/src/services/modo-de-ia.ts` (e `G10`); depois
   `./scripts/violacao.sh R5 desfazer`.
 
+## R6
+
+**Rota não monta resposta de erro: erro sai por `DomainError`.**
+
+- **Invariante:** em `api/src/http/routes/` (testes da pasta inclusive), o objeto de resposta só
+  recebe status de sucesso, escrito como literal numérico menor que 400. Erro de rota sai por
+  `throw new DomainError(code, message)`, que o `asyncHandler` entrega ao tratador central
+  (`api/src/http/errors.ts`): status do mapa `DOMAIN_ERROR_STATUS`, corpo `{ error, message }`.
+- **Motivação:** sem `HttpError`, um `res.status(4xx)` solto numa rota tiraria o erro do formato e do
+  mapa sem nenhum gate perceber; a convenção estava só no [arquitetura.md](arquitetura.md). O legado
+  tinha um caso: `api/src/http/routes/health.ts` respondia `503 db_unavailable` à mão. Hoje lança
+  `DomainError('db_unavailable', ...)`, com resposta idêntica (teste em
+  `api/src/http/routes/health.test.ts`).
+- **Ferramenta:** regra `balcao/r6-erro-em-rota-so-por-domain-error` do plugin local, ligada em
+  `src/http/routes/**` em `api/eslint.config.mjs`; entra no `--rapido` e no hook. O detalhe de como
+  ela acha o objeto e do que acusa está no comentário da regra, em `scripts/gates/plugin-eslint.mjs`.
+- **Pega:** o objeto de resposta achado pela posição, não pelo nome (2º parâmetro do handler de
+  `router.<verbo>`/`use`, direto, dentro de `asyncHandler(...)` ou por nome de função do arquivo; 3º
+  no tratador de erro de quatro parâmetros; parâmetro anotado com o `Response` do express) e as
+  variáveis que o recebem. Sobre ele: `status`, `sendStatus` e `writeHead` sem literal menor que 400
+  (variável, ternário, expressão; por ponto, colchete, chamada opcional ou `as`), escrita em
+  `statusCode`, desestruturação desses nomes, e as formas do Express 4 que também mudam o status
+  (`res.json(500, corpo)`, `res.send(404)`, `res.redirect(404, url)`).
+- **Fica de fora, por decisão:** `res.json` com corpo de erro e status 200 (a regra olha o status, não
+  o corpo); `next(err)` com erro que não é `DomainError` (vira 500 `internal_error` no tratador
+  central); helper de erro escrito fora de `routes/` (ou importado de outro arquivo). O resto de
+  `api/src/http/` responde por conta própria (autenticação, `notFoundHandler`, `errorHandler`).
+  Também fora: o que exige seguir valores pelo programa (handler tirado de objeto, objeto guardado em
+  lista ou propriedade, parâmetro de resto) e a manipulação por reflexão, pelo socket ou por `req.res`.
+- **Reproduzir:** `./scripts/violacao.sh R6 aplicar` cria `api/src/http/routes/manutencao.ts` (uma
+  rota que responde `503` à mão, com o objeto de resposta chamado `resposta`) →
+  `R6 api/src/http/routes/manutencao.ts` (e `G10`, por ser arquivo novo); depois
+  `./scripts/violacao.sh R6 desfazer`.
+
 ## Como acrescentar uma regra
 
 1. Escolha a ferramenta. Se é sobre imports, uma regra no `.dependency-cruiser.cjs` do projeto, com
-   o nome começando pelo ID (`r6-...`). Se é sobre o código, uma regra no plugin
+   o nome começando pelo ID em minúsculas (`r5-...`). Se é sobre o código, uma regra no plugin
    `scripts/gates/plugin-eslint.mjs`, ligada no `eslint.config.mjs` do projeto. Se nenhuma serve, um
    verificador Node em `scripts/gates/<nome>.mjs` que exporta `coletar(entrada)` (contrato em
    `scripts/gates/comum.mjs`) e grava o JSON pela linha de comando, como `supressao.mjs`. Coletor não
@@ -578,7 +614,7 @@ node --test scripts/lib/*.test.mjs scripts/gates/*.test.mjs
 
 `scripts/gates/coletores.test.mjs` cobre coletores e executor com saídas reais gravadas em
 `scripts/gates/fixtures/`; `scripts/gates/plugin-eslint.test.mjs`, as regras de lint próprias (G5, G6,
-G10, R1, R2) pela config real de cada projeto; `scripts/gates/regras-proprias.test.mjs`, os
+G10, R1, R2, R6) pela config real de cada projeto; `scripts/gates/regras-proprias.test.mjs`, os
 verificadores R3 e R4 num repositório Git temporário, os pares de import da R5, os exemplos de
 violação e o `scripts/violacao.sh`. No Node 22, `node --test <pasta>` não aceita pasta: passe os
 arquivos.

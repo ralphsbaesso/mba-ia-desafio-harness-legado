@@ -39,6 +39,27 @@
 // (`const { PrismaClient: P } = ...`) e a cópia (`const P = PrismaClient`). Uso só como tipo
 // (`import type`, anotação) não é instância e não é acusado. Fica fora: construção indireta
 // (`Reflect.construct`, fábrica de terceiros). Ligada em src/ da API menos src/repositories/.
+//
+// r6-erro-em-rota-so-por-domain-error (R6, spec 18): rota não monta resposta de erro à mão. O alvo
+// é o objeto de resposta, achado pela POSIÇÃO e nunca pelo nome: o 2º parâmetro (e o 3º, se a função
+// tem quatro: tratador de erro) de toda função passada a `<x>.<verbo>`/`use`/`all`/`param` (verbo =
+// os métodos HTTP do Node, a lista do Express), direto, embrulhada em chamada (`asyncHandler(fn)`),
+// em lista ou pelo nome de uma função do mesmo arquivo; e todo parâmetro anotado com o `Response` do
+// express (`import { Response [as R] } from 'express'`, `<ns>.Response` de import do express,
+// `Express.Response`; o `Response` global do fetch não conta). A partir dele: variável que o recebe
+// (`const r = res`, `r = res`), parâmetro de função do mesmo arquivo que o recebe (`negar(res)`) e o
+// retorno de método chamado nele (`res.set(...).status(...)`). Acusa: `status`/`sendStatus`/
+// `writeHead` fora de chamada direta com literal numérico < 400 no 1º argumento (por ponto, colchete,
+// chamada opcional, `as`; guardar o método também conta); `res[k]`; escrita em `statusCode`;
+// desestruturação de `status`, `sendStatus`, `writeHead`, `statusCode`, chave calculada ou resto; e
+// as formas do Express 4 que também mudam o status: `send`/`json`/`jsonp` com dois argumentos ou com
+// literal >= 400, `redirect` com dois argumentos sem literal < 400 na frente.
+// Fica fora (docs/gates.md#r6): corpo de erro com status 200, `next(err)`, helper fora do arquivo,
+// handler tirado de objeto ou de outro arquivo sem a anotação, objeto guardado em lista/propriedade/
+// retorno, resto e `arguments`, manipulação por reflexão (`Object.assign`, `Reflect`), pelo socket ou
+// por `req.res`. Ligada só em src/http/routes/.
+
+import { METHODS } from 'node:http'
 
 const MODULOS_PROCESS = new Set(['process', 'node:process'])
 const GLOBAIS = new Set(['globalThis', 'global'])
@@ -304,6 +325,180 @@ const r2 = {
   },
 }
 
+// Métodos de registro de rota do Express: os verbos HTTP do Node (a mesma lista do Express), mais
+// `all`, `use` e `param`.
+const REGISTRO_DE_ROTA = new Set([...METHODS.map((m) => m.toLowerCase()), 'all', 'use', 'param'])
+const METODOS_DE_STATUS = new Set(['status', 'sendStatus', 'writeHead'])
+const CHAVES_PROIBIDAS = new Set(['status', 'sendStatus', 'writeHead', 'statusCode'])
+const CORPO_COM_STATUS = new Set(['send', 'json', 'jsonp'])
+const EMBRULHO_DO_VALOR = new Set(['TSAsExpression', 'TSNonNullExpression', 'TSSatisfiesExpression', 'TSTypeAssertion', 'ChainExpression'])
+const eFuncao = (no) => ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(no?.type)
+// O `this: T` do TypeScript não ocupa posição em tempo de execução.
+const parametros = (fn) => fn.params.filter((p) => !(p.type === 'Identifier' && p.name === 'this'))
+const statusDeSucesso = (no) => no?.type === 'Literal' && typeof no.value === 'number' && no.value < 400
+const numeroDeErro = (no) => no?.type === 'Literal' && typeof no.value === 'number' && no.value >= 400
+
+// Sobe pelos embrulhos que não mudam o valor (`(res as R)`, `res!`, `res?.`).
+function subirEmbrulho(no) {
+  let n = no
+  while (n.parent && EMBRULHO_DO_VALOR.has(n.parent.type) && n.parent.expression === n) n = n.parent
+  return n
+}
+
+const r6 = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'R6: rota não monta resposta de erro; erro sai por DomainError (status no mapa de http/errors.ts)' },
+    schema: [],
+    messages: {
+      status: 'R6: `{{metodo}}` com status que não é literal menor que 400. Erro em rota sai por `throw new DomainError(...)` (status no mapa de api/src/http/errors.ts).',
+      metodo: 'R6: `{{metodo}}` do objeto de resposta usado fora de chamada direta. Erro em rota sai por `throw new DomainError(...)`.',
+      calculado: 'R6: acesso calculado ao objeto de resposta. Chame o método pelo nome; erro em rota sai por `throw new DomainError(...)`.',
+      statusCode: 'R6: escrita em `statusCode` do objeto de resposta. Erro em rota sai por `throw new DomainError(...)`.',
+      corpo: 'R6: `{{metodo}}` na forma que também define o status. Use `res.{{metodo}}(corpo)`; erro em rota sai por `throw new DomainError(...)`.',
+      desestruturacao: 'R6: desestruturação do objeto de resposta que extrai o status (ou tudo, por resto/chave calculada). Erro em rota sai por `throw new DomainError(...)`.',
+    },
+  },
+  create(context) {
+    const sc = context.sourceCode
+    const registros = [] // [chamada, nome do método]
+    const funcoes = []
+    const tiposResponse = new Set() // nomes locais do `Response` importado de express
+    const modulosExpress = new Set(['Express']) // `X.Response`: namespace global ou import do express
+    const avisados = new Set()
+    const avisar = (no, messageId, data) => {
+      if (avisados.has(no)) return
+      avisados.add(no)
+      context.report({ node: no, messageId, data })
+    }
+
+    // Variável que um identificador referencia ou declara.
+    const variavelDe = (id) => {
+      for (let s = sc.getScope(id); s; s = s.upper) {
+        const ref = s.references.find((r) => r.identifier === id)
+        if (ref) return ref.resolved
+        for (const v of s.variables) if (v.identifiers.includes(id)) return v
+      }
+      return null
+    }
+
+    // Funções de rota num argumento: direto, embrulhada em chamada, em lista, pelo nome no arquivo.
+    const handlers = (bruto, saida, vistos = new Set()) => {
+      const no = semEmbrulho(bruto)
+      if (!no || vistos.has(no)) return
+      vistos.add(no)
+      if (eFuncao(no)) saida.push(no)
+      else if (no.type === 'CallExpression') for (const a of no.arguments) handlers(a, saida, vistos)
+      else if (no.type === 'ArrayExpression') for (const e of no.elements) handlers(e, saida, vistos)
+      else if (no.type === 'Identifier') {
+        for (const d of variavelDe(no)?.defs ?? []) {
+          if (d.type === 'FunctionName') handlers(d.node, saida, vistos)
+          else if (d.type === 'Variable' && d.node.init) handlers(d.node.init, saida, vistos)
+        }
+      }
+    }
+    const funcaoLocal = (callee) => {
+      const fns = []
+      if (semEmbrulho(callee)?.type === 'Identifier') handlers(callee, fns)
+      return fns[0] ?? null
+    }
+
+    const marcados = new Set()
+    const fila = []
+    const desestruturacao = (padrao) => {
+      for (const p of padrao.properties) {
+        const chave = p.type === 'Property' ? (p.computed ? textoFixo(p.key) : p.key.name ?? textoFixo(p.key)) : null
+        if (chave === null || CHAVES_PROIBIDAS.has(chave)) avisar(p, 'desestruturacao')
+      }
+    }
+    // Um nó de declaração (parâmetro, `const x`, destino de `=`) que recebe o objeto.
+    const alvo = (bruto) => {
+      let no = bruto
+      if (no?.type === 'TSParameterProperty') no = no.parameter
+      if (no?.type === 'AssignmentPattern') no = no.left
+      if (no?.type === 'ObjectPattern') return desestruturacao(no)
+      if (no?.type !== 'Identifier') return
+      const v = variavelDe(no)
+      if (v && !marcados.has(v)) {
+        marcados.add(v)
+        fila.push(v)
+      }
+    }
+
+    // Uma expressão que vale o objeto de resposta: o que o uso faz com ele.
+    function usar(expr) {
+      const n = subirEmbrulho(expr)
+      const p = n.parent
+      if (p.type === 'MemberExpression' && p.object === n) {
+        const nome = nomeFixo(p)
+        if (nome === null) return avisar(p, 'calculado')
+        const c = subirEmbrulho(p)
+        const chamada = c.parent?.type === 'CallExpression' && c.parent.callee === c ? c.parent : null
+        const args = chamada?.arguments ?? []
+        if (METODOS_DE_STATUS.has(nome)) {
+          if (!chamada) return avisar(p, 'metodo', { metodo: nome })
+          if (!statusDeSucesso(args[0])) return avisar(chamada, 'status', { metodo: nome })
+        }
+        if (nome === 'statusCode') {
+          const e = subirEmbrulho(p)
+          if ((e.parent.type === 'AssignmentExpression' && e.parent.left === e) || e.parent.type === 'UpdateExpression') avisar(p, 'statusCode')
+          return
+        }
+        if (!chamada) return
+        if (CORPO_COM_STATUS.has(nome) && (args.length >= 2 || numeroDeErro(args[0]))) return avisar(chamada, 'corpo', { metodo: nome })
+        if (nome === 'redirect' && args.length >= 2 && !statusDeSucesso(args[0])) return avisar(chamada, 'status', { metodo: nome })
+        return usar(chamada) // os métodos do Express devolvem o próprio objeto
+      }
+      if (p.type === 'VariableDeclarator' && p.init === n) return alvo(p.id)
+      if (p.type === 'AssignmentExpression' && p.right === n) return alvo(p.left)
+      if (p.type === 'CallExpression' && p.arguments.includes(n)) {
+        const f = funcaoLocal(p.callee)
+        if (f) alvo(parametros(f)[p.arguments.indexOf(n)])
+      }
+    }
+
+    const anotadoComResponse = (param) => {
+      const no = param.type === 'TSParameterProperty' ? param.parameter : param.type === 'AssignmentPattern' ? param.left : param
+      const t = no.typeAnnotation?.typeAnnotation
+      if (t?.type !== 'TSTypeReference') return false
+      const nome = t.typeName
+      if (nome.type === 'Identifier') return tiposResponse.has(nome.name)
+      return nome.type === 'TSQualifiedName' && nome.right.name === 'Response' && nome.left.type === 'Identifier' && modulosExpress.has(nome.left.name)
+    }
+
+    return {
+      ImportDeclaration(no) {
+        if (no.source.value !== 'express') return
+        for (const e of no.specifiers) {
+          if (e.type !== 'ImportSpecifier') modulosExpress.add(e.local.name)
+          else if ((e.imported.name ?? e.imported.value) === 'Response') tiposResponse.add(e.local.name)
+        }
+      },
+      CallExpression(no) {
+        const callee = semEmbrulho(no.callee)
+        const nome = callee.type === 'MemberExpression' ? nomeFixo(callee) : null
+        if (nome !== null && REGISTRO_DE_ROTA.has(nome)) registros.push([no, nome])
+      },
+      ':function'(no) {
+        funcoes.push(no)
+      },
+      'Program:exit'() {
+        for (const [chamada, metodo] of registros) {
+          const fns = []
+          for (const a of chamada.arguments) handlers(a, fns)
+          for (const fn of fns) {
+            const ps = parametros(fn)
+            alvo(ps[1])
+            if (ps.length >= 4 && metodo !== 'param') alvo(ps[2]) // (err, req, res, next)
+          }
+        }
+        for (const fn of funcoes) for (const param of fn.params) if (anotadoComResponse(param)) alvo(param)
+        while (fila.length > 0) for (const ref of fila.shift().references) if (ref.isRead()) usar(ref.identifier)
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'eslint-plugin-balcao' },
   rules: {
@@ -312,5 +507,6 @@ export default {
     'g10-sem-tag-que-esconde-export': g10,
     'r1-sem-endereco-fixo': r1,
     'r2-prisma-client-so-em-repositorios': r2,
+    'r6-erro-em-rota-so-por-domain-error': r6,
   },
 }

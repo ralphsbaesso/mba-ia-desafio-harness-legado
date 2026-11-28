@@ -17,7 +17,7 @@ Corrigir duas suspeitas de segurança do legado. É uma **exceção decidida pel
    Nenhum outro status, corpo ou código muda. A caixa-preta segue com 51 de 51.
 6. **Custo e limite aceitos:** uma consulta ao banco por requisição autenticada; o papel continua vindo do token (um papel alterado no banco só vale no próximo login; não há rota que altere papel).
 7. Testes novos, pelo `app` do Express (não a função isolada): token sem `sub`, sem `role`, com `role` desconhecido, de usuário apagado (401 nos quatro), e consulta que rejeita (500, processo de pé).
-8. A mudança é anotada em `docs/pontos-em-aberto.md` (subseção "Mudanças de comportamento decididas pelo dono", com data, o que mudou e o teste) e os itens 4 e 5 das suspeitas saem da lista. `docs/arquitetura.md` descreve a conferência.
+8. A mudança é anotada em `docs/pontos-em-aberto.md` (subseção "Mudanças de comportamento decididas pelo dono", com data, o que mudou e o teste) e os itens "O token de um usuário apagado continua aceito por `requireAuth`" e "`requireAuth` não confere o formato das claims do JWT" das suspeitas saem da lista. `docs/arquitetura.md` descreve a conferência.
 
 ## Critérios de aceite
 

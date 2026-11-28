@@ -49,7 +49,7 @@ flowchart LR
   http --> domain
 ```
 
-O que cada camada não pode importar, e o gate que barra, está em [gates.md](gates.md) (G4 a G9, R1, R2, R5).
+O que cada camada não pode importar, e o gate que barra, está em [gates.md](gates.md) (G4 a G9, R1, R2, R5, R6).
 
 O que **não** tem regra: nada impede um repositório de importar um serviço, nem um serviço de
 importar a classe concreta `Prisma<Nome>Repository` em vez da interface; nenhum faz isso hoje, e um
@@ -88,8 +88,10 @@ Depois de cada passo, `./scripts/gates.sh`. Arquivo novo que ninguém importa sa
 3. Registre em `api/src/http/app.ts`: `app.use('/api/<recurso>', createXRoutes({ ...deps, auth }))`,
    antes do `notFoundHandler`. Se a rota precisa de um serviço novo, acrescente-o ao tipo `AppDeps`.
 4. Resposta de sucesso: monte o JSON na rota (datas com `toISOString()`, como `toTicketJson`). Erro:
-   lance `DomainError` no serviço; não use `res.status(4xx)` solto (o formato sairia diferente;
-   ver [pontos-em-aberto.md](pontos-em-aberto.md), Gates, item 3).
+   lance `DomainError` (no serviço, ou na rota quando o erro é da borda, como o 503 da saúde); a
+   rota nunca responde erro à mão: `res.status(...)` só com literal menor que 400, e nada de
+   `sendStatus`/`writeHead` de erro nem `statusCode =` (o formato sairia diferente). A
+   [R6](gates.md#r6) barra.
 5. Acrescentar é permitido; o que já existe (rotas, corpos, status, códigos de erro) não muda e a
    caixa-preta continua passando sem ser alterada. Anote a rota nova em
    [pontos-em-aberto.md](pontos-em-aberto.md), porque a caixa-preta não a cobre.
@@ -159,15 +161,19 @@ Nunca edite uma migration já aplicada (`api/prisma/migrations/`). A subida apli
   | `email_taken` | 409 |
   | `invalid_credentials` | 401 |
   | `unauthorized` | 401 |
+  | `db_unavailable` | 503 |
 
 - O mapa é `Record<DomainErrorCode, number>` em `api/src/http/errors.ts`: **código novo** se acrescenta
   na união e no mapa; esquecer o mapa não compila (G1). Teste: `api/src/http/errors.test.ts`.
 - `errorHandler` (`api/src/http/errors.ts`) responde `{ "error": <code>, "message": <message> }`. Fora do domínio, ele mesmo
   traduz: erro do multer → 422 `validation_error`; JSON inválido → 400 `bad_request`; qualquer outro →
   500 `internal_error` (e o erro vai para o log da API).
-- Respostas diretas, que não passam por `DomainError`: 401 `unauthorized` de token ausente ou inválido
-  e 403 `forbidden` de papel (`api/src/http/middlewares/auth.ts`), 404 `not_found` de rota inexistente
-  (`notFoundHandler`), 503 `db_unavailable` da saúde (`api/src/http/routes/health.ts`). Todas no mesmo formato.
+- Rota não monta resposta de erro: em `api/src/http/routes/` o erro sai só por `DomainError` (inclusive
+  o 503 `db_unavailable` da saúde, lançado por `api/src/http/routes/health.ts`), e a [R6](gates.md#r6)
+  barra o resto.
+- Respostas diretas, que não passam por `DomainError` (fora de `routes/`): 401 `unauthorized` de token
+  ausente ou inválido e 403 `forbidden` de papel (`api/src/http/middlewares/auth.ts`), 404 `not_found`
+  de rota inexistente (`notFoundHandler`). Todas no mesmo formato.
 
 ## Autenticação
 

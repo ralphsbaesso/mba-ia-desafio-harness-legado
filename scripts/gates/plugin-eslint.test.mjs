@@ -280,3 +280,102 @@ test('R2: em src/repositories/, uso só como tipo, prisma/ e test/ não são acu
     assert.ok(!(await regras('api', arquivo, INSTANCIAS[0])).includes(R2), arquivo)
   }
 })
+
+const R6 = 'balcao/r6-erro-em-rota-so-por-domain-error'
+
+// Um arquivo de rota com o handler dado (registrado por router.get) e, opcionalmente, código antes.
+const rota = (handler, antes = '') =>
+  `import { Router, Request, Response, NextFunction } from 'express'\nimport { asyncHandler } from '../errors'\n${antes}\nexport function createZzRoutes() {\n  const router = Router()\n  router.get('/', ${handler})\n  return router\n}\n`
+
+// Requisito 8 da spec 18: um caso por forma do requisito 3.
+const R6_ACUSA = {
+  'literal 400+': '(_req, res) => { res.status(404).json({ error: "x" }) }',
+  'literal 500 dentro de asyncHandler': 'asyncHandler(async (_req, res) => { res.status(500).json({}) })',
+  variável: '(_req, res) => { const codigo = 404\n res.status(codigo).json({}) }',
+  ternário: '(req, res) => { res.status(req.query.x ? 200 : 404).json({}) }',
+  expressão: '(_req, res) => { res.status(400 + 4).json({}) }',
+  sendStatus: '(_req, res) => { res.sendStatus(404) }',
+  writeHead: '(_req, res) => { res.writeHead(500).end() }',
+  colchete: "(_req, res) => { res['status'](404).json({}) }",
+  'colchete com template': '(_req, res) => { res[`sendStatus`](404) }',
+  'chamada opcional': '(_req, res) => { res.status?.(404).json({}) }',
+  'através de as': '(_req, res) => { (res as Response).status(404).json({}) }',
+  'statusCode =': '(_req, res) => { res.statusCode = 404\n res.json({}) }',
+  'statusCode +=': '(_req, res) => { res.statusCode += 300\n res.end() }',
+  alias: '(_req, res) => { const r = res\n r.status(404).json({}) }',
+  'alias de alias por atribuição': '(_req, res) => { let a\n a = res\n const b = a\n b.sendStatus(500) }',
+  'parâmetro com outro nome (reply)': 'asyncHandler(async (_pedido, reply) => { reply.status(422).json({}) })',
+  desestruturação: '(_req, res) => { const { status } = res\n status(404) }',
+  'desestruturação com novo nome': '(_req, res) => { const { statusCode: s } = res\n void s }',
+  'desestruturação no parâmetro': '(_req, { sendStatus }: Response) => { sendStatus(404) }',
+  'desestruturação com resto': '(_req, res) => { const { json, ...resto } = res\n void json\n void resto }',
+  'encadeamento res.status(404).json(...)': '(_req, res) => { res.status(404).json({ error: "not_found", message: "x" }) }',
+  'status depois de outro método': "(_req, res) => { res.set('X-A', '1').status(500).end() }",
+  'método guardado': '(_req, res) => { const f = res.status.bind(res)\n f(404).end() }',
+  'forma antiga res.json(status, corpo)': '(_req, res) => { res.json(500, { error: "x" }) }',
+  'forma antiga res.send(404)': '(_req, res) => { res.send(404) }',
+  'redirect com status de erro': "(_req, res) => { res.redirect(404, '/x') }",
+  'tratador de erro (err, req, res, next)': '(_err: Error, _req: Request, res: Response, _next: NextFunction) => { res.status(500).json({}) }',
+}
+
+test('R6: cada forma de montar resposta de erro na rota é acusada (spec 18, requisitos 2, 3 e 8)', async () => {
+  assert.equal(REGRAS[R6], 'R6')
+  for (const [forma, handler] of Object.entries(R6_ACUSA)) {
+    assert.ok((await regras('api', 'src/http/routes/zz.ts', rota(handler))).includes(R6), `não acusou: ${forma}`)
+  }
+})
+
+test('R6: o objeto é achado pela posição em qualquer registro e por função do mesmo arquivo', async () => {
+  const casos = {
+    'router.use': rota('(_req, _res, next) => next()').replace("router.get('/', ", "router.use((_req, res) => { res.sendStatus(401) })\n  router.get('/', "),
+    'router.route().post': rota('(_req, _res, next) => next()').replace("router.get('/', ", "router.route('/x').post((_req, res) => { res.status(409).end() })\n  router.get('/', "),
+    'handler por nome': rota('falhar', 'function falhar(_req: Request, res: Response) {\n  res.status(500).end()\n}'),
+    'handler por const embrulhado': rota('h', 'const h = asyncHandler(async (_q, s) => { s.status(500).end() })'),
+    'handler em lista': rota('[(_req: Request, _res: Response, next: NextFunction) => next(), (_q: Request, s: Response) => { s.sendStatus(503) }]'),
+    'helper do mesmo arquivo': rota('(_req, res) => { negar(res) }', 'function negar(r: { sendStatus(n: number): unknown }) {\n  r.sendStatus(403)\n}'),
+    'parâmetro tipado Response fora de handler': rota('(_req, res) => { res.json({}) }', 'export function erro(s: Response) {\n  s.status(400).end()\n}'),
+    'Response importado com outro nome': "import type { Response as Resp } from 'express'\nexport const f = (x: Resp) => x.status(418).end()\n",
+    'express.Response do import padrão': "import express from 'express'\nexport function falha(x: express.Response) {\n  x.sendStatus(500)\n}\n",
+    'Express.Response global': 'export function falha(x: Express.Response) {\n  x.statusCode = 500\n}\n',
+  }
+  for (const [forma, codigo] of Object.entries(casos)) {
+    assert.ok((await regras('api', 'src/http/routes/zz.ts', codigo)).includes(R6), `não acusou: ${forma}`)
+  }
+})
+
+test('R6: sucesso, corpo e o mesmo código fora de src/http/routes/ não são acusados', async () => {
+  for (const handler of [
+    'asyncHandler(async (_req, res) => { res.status(201).json({ id: 1 }) })',
+    '(_req, res) => { res.status(204).end() }',
+    '(_req, res) => { res.json({ ok: true }) }',
+    "(_req, res) => { res.setHeader('Content-Type', 'text/plain')\n res.sendFile('/x') }",
+    "(_req, res) => { res.redirect(302, '/x') }",
+    "(_req, res) => { res.send('texto') }",
+    '(_req, res) => { res.sendStatus(200) }',
+    '(_req, res) => { const r = res\n r.status(200).json({ statusCode: r.statusCode }) }',
+    "(_req, res) => { res.set('X-A', '1').status(201).json({}) }",
+    "asyncHandler(async () => { throw new Error('x') })",
+    '(req, res) => { res.json(req.params) }',
+  ]) {
+    assert.ok(!(await regras('api', 'src/http/routes/zz.ts', rota(handler))).includes(R6), `acusou: ${handler}`)
+  }
+  // Objeto que não é a resposta, mesmo com `status`: primeiro parâmetro, objeto qualquer, outra chamada.
+  for (const codigo of [
+    rota('(req, res) => { res.json({ s: req.query.status }) }'),
+    rota('(_req, res) => { res.json([{ status: 1 }].map((t, i) => ({ ...t, i }))) }'),
+    "export const f = (t: { status: string }, u: { status(n: number): void }) => { u.status(500)\n return t.status }\n",
+  ]) {
+    assert.ok(!(await regras('api', 'src/http/routes/zz.ts', codigo)).includes(R6), `acusou: ${codigo}`)
+  }
+  // O `Response` global do fetch (sem import do express) não é o objeto de resposta da rota.
+  for (const arquivo of ['src/http/routes/zz.ts', 'src/http/routes/zz.test.ts']) {
+    const fetch = 'export async function ler(r: Response) {\n  return r.status === 503 ? r.statusText : (await r.json()).status\n}\n'
+    assert.ok(!(await regras('api', arquivo, fetch)).includes(R6), `acusou o Response do fetch em ${arquivo}`)
+  }
+  // Fora de routes/: middleware de autenticação e tratador de erros respondem por conta própria.
+  for (const arquivo of ['src/http/errors.ts', 'src/http/middlewares/zz.ts', 'src/http/zz.ts', 'src/services/zz.ts']) {
+    assert.ok(!(await regras('api', arquivo, rota(R6_ACUSA['literal 400+']))).includes(R6), `acusou fora de routes/: ${arquivo}`)
+  }
+  // E o teste de rota em routes/ também é rota: vale a regra.
+  assert.ok((await regras('api', 'src/http/routes/zz.test.ts', rota(R6_ACUSA['literal 400+']))).includes(R6))
+})

@@ -18,7 +18,7 @@ Transformar em gate a convenção de `docs/arquitetura.md`: rota não monta resp
 6. **Código atual:** `api/src/http/routes/health.ts` responde `503` com `{ error: 'db_unavailable', message: 'Banco de dados não responde' }` à mão e viola a regra. Correção: `db_unavailable` entra em `DomainErrorCode` (`api/src/domain/errors.ts`) e no mapa de `api/src/http/errors.ts` com 503; a rota passa a lançar `DomainError` por `asyncHandler`; status e corpo ficam idênticos. Teste novo cobre o 503 com o corpo exato (a caixa-preta só cobre o 200). O código novo é anotado em `docs/pontos-em-aberto.md` ("Acréscimos à API": mudança interna, resposta idêntica).
 7. Exemplo de violação aplicável em `gates/violacoes/R6-*/`, usado por `./scripts/violacao.sh R6 aplicar|desfazer`.
 8. Testes do plugin: um caso por forma do requisito 3 (literal 400+, variável, ternário, `sendStatus`, `writeHead`, colchete, `statusCode =`, alias, parâmetro com outro nome como `reply`, desestruturação, encadeamento `res.status(404).json(...)`) e os que não violam (`res.status(201)`, `res.status(204).end()`, `res.json(...)`, mesmo código fora de `routes/`).
-9. `docs/gates.md` (seção `r6`, mesmo formato das outras), `docs/arquitetura.md` e `README.md` (tabela e motivação) são atualizados; `AGENTS.md` só se já listar as regras. O item 3 de "Gates" sai de `docs/pontos-em-aberto.md`.
+9. `docs/gates.md` (seção `r6`, mesmo formato das outras), `docs/arquitetura.md` e `README.md` (tabela e motivação) são atualizados; `AGENTS.md` só se já listar as regras. O item "Erro de borda em rota" de "Gates" sai de `docs/pontos-em-aberto.md`.
 
 ## Critérios de aceite
 

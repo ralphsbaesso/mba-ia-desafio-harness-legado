@@ -1,6 +1,6 @@
 // Testes das regras próprias que não são de lint: os verificadores R3 (supressao.mjs) e R4
 // (agents-md.mjs) num repositório Git temporário, os padrões da R5 no dependency-cruiser, os exemplos
-// de gates/violacoes/ e o scripts/violacao.sh. As regras R1 e R2 (lint) estão em plugin-eslint.test.mjs.
+// de gates/violacoes/ e o scripts/violacao.sh. As regras R1, R2 e R6 (lint) estão em plugin-eslint.test.mjs.
 // Rodar: node --test scripts/gates/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -423,7 +423,7 @@ function modelos(pasta) {
   return out
 }
 
-test('exemplos: um por regra própria (R1 a R5), no formato do kit, só arquivo novo, citando o arquivo criado', () => {
+test('exemplos: um por regra própria (R1 a R6), no formato do kit, só arquivo novo, citando o arquivo criado', () => {
   const regras = []
   for (const nome of fs.readdirSync(EXEMPLOS).sort()) {
     const pasta = path.join(EXEMPLOS, nome)
@@ -438,7 +438,7 @@ test('exemplos: um por regra própria (R1 a R5), no formato do kit, só arquivo 
     assert.ok(destinos.includes(cita), `${nome}: cita ${cita} é um destino`)
     for (const d of destinos) assert.ok(!fs.existsSync(path.join(RAIZ, d)), `${nome}: ${d} já existe (o exemplo tem de criar arquivo novo)`)
   }
-  assert.deepEqual(regras, ['R1', 'R2', 'R3', 'R4', 'R5'])
+  assert.deepEqual(regras, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'])
 })
 
 function copiaComExemplo(t) {

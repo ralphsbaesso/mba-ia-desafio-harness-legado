@@ -35,7 +35,7 @@
 |---|---|
 | [ambiente.md](ambiente.md) | Subida e derrubada, isolamento por cópia, `.balcao/`, variáveis de ambiente, duas cópias, caixa-preta e testes, solução de problemas |
 | [arquitetura.md](arquitetura.md) | Camadas da API e do front, sentido das dependências, onde entra cada tipo de código novo, erros de domínio → HTTP, worker, decisões |
-| [gates.md](gates.md) | Regras G1 a G10 e R1 a R5: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
+| [gates.md](gates.md) | Regras G1 a G10 e R1 a R6: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
 | [incidentes.md](incidentes.md) | Erros reais dos agentes, a mudança no harness que barra cada um e o hash do commit dela |
 | [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências, limites conhecidos e suspeitas para o dono do repositório reavaliar |
 | [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |

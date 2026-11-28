@@ -30,6 +30,7 @@ const cases: [DomainErrorCode, number][] = [
   ['email_taken', 409],
   ['invalid_credentials', 401],
   ['unauthorized', 401],
+  ['db_unavailable', 503],
 ]
 
 describe('errorHandler', () => {

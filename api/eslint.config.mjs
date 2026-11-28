@@ -1,5 +1,5 @@
 // Lint da API (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e as regras próprias de
-// G5, G6 e G10 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
+// G5, G6, G10, R1, R2 e R6 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
 // Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
 // Cobre a pasta inteira (src/, prisma/, test/ e as configs da raiz); nenhum arquivo de src/ é ignorado
 // (scripts/gates confere: arquivo de src/ fora do lint vira G2).
@@ -64,6 +64,14 @@ export default [
     ignores: ['src/repositories/**'],
     plugins: { balcao },
     rules: { 'balcao/r2-prisma-client-so-em-repositorios': 'error' },
+  },
+  {
+    // R6: rota não monta resposta de erro (status >= 400, statusCode) à mão; o erro sai por
+    // DomainError, que o tratador central traduz. Só em src/http/routes/: o middleware de
+    // autenticação e o próprio tratador de erros respondem por conta própria.
+    files: ['src/http/routes/**/*'],
+    plugins: { balcao },
+    rules: { 'balcao/r6-erro-em-rota-so-por-domain-error': 'error' },
   },
   {
     // G6: serviço não usa o namespace global Express (tipos de express/multer sem import).

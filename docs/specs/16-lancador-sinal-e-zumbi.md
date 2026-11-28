@@ -11,7 +11,7 @@ Fechar duas janelas do lançador de processos (`scripts/lib/processo.mjs`) que e
 3. Falha do próprio `ps` continua sendo erro, não "processo morto" (incidente I-01).
 4. Compatível com Linux e macOS.
 5. Testes em `scripts/lib/processo.test.mjs` para os dois casos. O teste do sinal é determinístico: usa um ponto de injeção (por exemplo, a função de gravação do registro recebida por parâmetro, que o teste atrasa), não espera por tempo. O do zumbi pode usar a leitura do estado isolada numa função testável com saída simulada do `ps`, além de um zumbi real quando o sistema permitir.
-6. O item 2 de "Ambiente" em `docs/pontos-em-aberto.md` fica só com a parte (a), como limite aceito pelo dono.
+6. O item "Derrubada sem `.balcao/` corre com outra execução" de "Ambiente" em `docs/pontos-em-aberto.md` fica só com a parte (a), como limite aceito pelo dono.
 
 ## Critérios de aceite
 

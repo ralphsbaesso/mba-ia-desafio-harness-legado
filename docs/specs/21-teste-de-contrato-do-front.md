@@ -14,7 +14,7 @@ Acusar quando os tipos do contrato HTTP escritos no front (`web/src/api/`) diver
 3. Falha quando o tipo declara campo que a resposta não traz, ou com tipo primitivo diferente. Campo a mais na resposta não é falha (limite declarado).
 4. No front, só o necessário para os tipos serem importáveis (por exemplo, exportar o tipo da resposta do login); nenhum comportamento muda, e o G10 continua passando.
 5. O teste cria dados na cópia (chamado, resposta, anexo), como a caixa-preta. Não é coletado por nenhum gate sem ambiente. O comando fica em `docs/ambiente.md`.
-6. O item 7 das suspeitas sai de `docs/pontos-em-aberto.md`.
+6. O item "Os tipos do contrato HTTP no front" das suspeitas sai de `docs/pontos-em-aberto.md`.
 
 ## Critérios de aceite
 

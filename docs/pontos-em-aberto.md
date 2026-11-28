@@ -44,13 +44,14 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    · Os scripts são bash e não sofrem; o erro está nos comandos avulsos do agente, e nenhum documento
    avisa. · **Decisão esperada:** acrescentar um aviso ao `AGENTS.md` (glob entre aspas, ou `bash -c`
    para comando de shell), ou aceitar.
-8. **`api/.env.example` sem valores por cópia (tarefa 17).** Mantido (o item 6 segue em aberto), mas
+8. **`api/.env.example` sem valores por cópia (tarefa 17).** Mantido (o item "`api/.env` opcional só preenche variável ausente"
+   segue em aberto), mas
    reescrito: só para uso manual fora da subida, aponta o `ambiente.mjs executar` (de
    `scripts/lib/ambiente.mjs`) como caminho sem arquivo e deixa vazias as variáveis que mudam por cópia (`DATABASE_URL`,
    `DATABASE_URL_TEST`, `PORT`, `UPLOAD_DIR`, `WEB_ORIGIN`). Com `DATABASE_URL` vazia, a API recusa
    subir ("DATABASE_URL é obrigatória") em vez de cair no banco de outro projeto; com
    `DATABASE_URL_TEST` vazia, o vitest de integração fica sem banco. Os leitores do arquivo estão no
-   item 6. · **Decisão esperada:** manter assim, ou removê-lo junto com o suporte ao `.env`.
+   item "`api/.env` opcional só preenche variável ausente". · **Decisão esperada:** manter assim, ou removê-lo junto com o suporte ao `.env`.
 
 ## Gates
 
@@ -62,11 +63,7 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
    vitest não resolvem com `moduleResolution` node10 sem `skipLibCheck`). · Trocar o
    `moduleResolution` permitiria uma passada só, mas muda como o projeto resolve módulos. ·
    **Decisão esperada:** manter as duas passadas, ou trocar o `moduleResolution`.
-3. **Erro de borda em rota:** sem `HttpError`, uma rota sinaliza erro lançando `DomainError`; um
-   `res.status(>= 400)` solto faria o formato `{error, message}` divergir. · Nenhuma rota faz isso
-   hoje, e não há regra; a convenção está documentada em [arquitetura.md](arquitetura.md). ·
-   **Decisão esperada:** criar uma regra própria, ou ficar só com a documentação.
-4. **Nada confere automaticamente o [registro de incidentes](incidentes.md):** que cada hash citado
+3. **Nada confere automaticamente o [registro de incidentes](incidentes.md):** que cada hash citado
    existe na `main` e que `git show --stat <hash>` lista o arquivo-chave da entrada. · A R4 só vigia o
    `AGENTS.md`; hoje a conferência é manual. · **Decisão esperada:** criar uma verificação nos gates
    (hash existe e contém o arquivo citado), ou manter a conferência manual na revisão.
@@ -109,7 +106,16 @@ do ambiente, em [ambiente.md](ambiente.md) e nos comentários de `scripts/up.sh`
 ## Acréscimos à API
 
 Rotas, campos ou códigos de erro novos (o que existe não muda; a caixa-preta não cobre o que foi
-acrescentado). Cada item: o que foi acrescentado · por quê · como foi testado. Nenhum até agora.
+acrescentado). Cada item: o que foi acrescentado · por quê · como foi testado.
+
+1. **Código de erro de domínio `db_unavailable` (503).** Entrou em `DomainErrorCode`
+   (`api/src/domain/errors.ts`) e no mapa de `api/src/http/errors.ts`; `GET /api/health` com o banco
+   fora passou a lançar `DomainError('db_unavailable', 'Banco de dados não responde')` pelo
+   `asyncHandler` em vez de responder à mão. Mudança interna: status (503) e corpo
+   (`{ "error": "db_unavailable", "message": "Banco de dados não responde" }`) idênticos aos de antes.
+   · A [R6](gates.md#r6) (spec 18) proíbe resposta de erro montada na rota. · Teste em
+   `api/src/http/routes/health.test.ts` (app real, 200 e 503 com o corpo exato; a caixa-preta só cobre
+   o 200) e o caso novo em `api/src/http/errors.test.ts`.
 
 ## Correção do legado e suspeitas de bug
 

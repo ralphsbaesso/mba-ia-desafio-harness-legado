@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Planta e remove o exemplo de violação de uma regra própria (R1 a R5), guardado em
+# Planta e remove o exemplo de violação de uma regra própria (R1 a R6), guardado em
 # gates/violacoes/<exemplo>/ no formato do kit-gates/ (manifesto + arquivos/<caminho>.modelo).
 # Spec: docs/specs/09-regras-proprias.md; regras em docs/gates.md.
 #

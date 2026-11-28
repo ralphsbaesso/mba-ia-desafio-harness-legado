@@ -12,6 +12,7 @@ const DOMAIN_ERROR_STATUS: Record<DomainErrorCode, number> = {
   email_taken: 409,
   invalid_credentials: 401,
   unauthorized: 401,
+  db_unavailable: 503,
 }
 
 export function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<void>) {

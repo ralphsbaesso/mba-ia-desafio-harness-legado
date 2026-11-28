@@ -1,6 +1,6 @@
 // Mapa regra do ESLint -> ID do gate (spec 06, requisito 10). Explícito e versionado: cada ID tem
 // origem inconfundível. Toda regra ligada em api/eslint.config.mjs ou web/eslint.config.mjs tem
-// entrada aqui (coletores.test.mjs confere); regra nova (R1, R2) entra no mesmo commit.
+// entrada aqui (coletores.test.mjs confere); regra nova (R1, R2, R6) entra no mesmo commit.
 export const REGRAS = {
   '@typescript-eslint/no-unused-vars': 'G2',
   '@typescript-eslint/no-explicit-any': 'G2',
@@ -14,4 +14,6 @@ export const REGRAS = {
   // Regras próprias da spec 09 que o lint acusa (por isso entram no --rapido).
   'balcao/r1-sem-endereco-fixo': 'R1',
   'balcao/r2-prisma-client-so-em-repositorios': 'R2',
+  // Regra própria da spec 18: erro em rota só por DomainError.
+  'balcao/r6-erro-em-rota-so-por-domain-error': 'R6',
 }
