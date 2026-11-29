@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Planta e remove o exemplo de violação de uma regra própria (R1 a R7), guardado em
+# Planta e remove o exemplo de violação de uma regra própria (R1 a R8), guardado em
 # gates/violacoes/<exemplo>/ no formato do kit-gates/ (manifesto + arquivos/<caminho>.modelo).
-# Specs: docs/specs/09-regras-proprias.md e 19-regra-r7-registro-de-incidentes.md; regras em docs/gates.md.
+# Specs: docs/specs/09-regras-proprias.md, 19-regra-r7-registro-de-incidentes.md e
+# 23-regra-r8-assercao-que-burla-o-tipo.md; regras em docs/gates.md.
 #
 # Um `<caminho>.modelo` cria arquivo NOVO: `aplicar` recusa se algum destino já existe; `desfazer`
 # apaga só o arquivo idêntico ao modelo e as pastas que o `aplicar` criou (anotadas em

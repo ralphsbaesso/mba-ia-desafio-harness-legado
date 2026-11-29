@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import jwt from 'jsonwebtoken'
 import { createApp } from '../app'
 import type { UserExists } from './auth'
-import type { AuthService } from '../../services/auth-service'
+import { AuthService } from '../../services/auth-service'
 import type { TicketService } from '../../services/ticket-service'
 import type { AttachmentService } from '../../services/attachment-service'
 import type { SuggestionService } from '../../services/suggestion-service'
@@ -14,16 +14,24 @@ import type { StatsService } from '../../services/stats-service'
 const SEGREDO = 'segredo-de-teste'
 const EXISTENTE = 'u-existe'
 
-// O app real (createAuth, rotas, tratador central). Só /api/auth/me chega a um serviço, e o falso
-// devolve o usuário do token; os outros serviços não são alcançados nestes casos.
+// O repositório que o AuthService recebe, tipado pelo próprio construtor (http/ não importa repositories/).
+type Usuarios = ConstructorParameters<typeof AuthService>[0]
+const naoUsado = () => Promise.reject(new Error('não usado neste teste'))
+// Todo id é um usuário: quem barra o apagado é o userExists, antes de chegar ao serviço.
+const usuarios: Usuarios = {
+  findById: async (id) => ({ id, name: 'Maria', email: 'maria@x.com', passwordHash: '', role: 'agent', createdAt: new Date(0) }),
+  findByEmail: naoUsado,
+  create: naoUsado,
+}
+
+// O app real (createAuth, rotas, tratador central). Só /api/auth/me chega a um serviço, o AuthService
+// real sobre um repositório falso; os outros serviços não são alcançados nestes casos.
 function appCom(userExists: UserExists) {
   return createApp({
     webOrigins: [],
     jwtSecret: SEGREDO,
     userExists,
-    authService: {
-      getCurrentUser: async (id: string) => ({ id, name: 'Maria', email: 'maria@x.com', role: 'agent' }),
-    } as unknown as AuthService,
+    authService: new AuthService(usuarios),
     ticketService: {} as TicketService,
     attachmentService: {} as AttachmentService,
     suggestionService: {} as SuggestionService,

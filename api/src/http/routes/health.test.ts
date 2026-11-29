@@ -68,8 +68,13 @@ describe('GET /api/health', () => {
 
   it('serviço que rejeita: o asyncHandler entrega ao tratador central, 500 internal_error', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const quebrado = { isDatabaseUp: () => Promise.reject(new Error('inesperado')) } as unknown as HealthService
-    const r = await pedirSaude(async () => {}, quebrado)
+    // O serviço real nunca rejeita (banco fora vira false); a subclasse força a rejeição sem calar o tipo.
+    class ServicoQueRejeita extends HealthService {
+      override async isDatabaseUp(): Promise<boolean> {
+        throw new Error('inesperado')
+      }
+    }
+    const r = await pedirSaude(async () => {}, new ServicoQueRejeita({ ping: async () => {} }))
     expect(r).toEqual({
       status: 500,
       tipo: 'application/json; charset=utf-8',

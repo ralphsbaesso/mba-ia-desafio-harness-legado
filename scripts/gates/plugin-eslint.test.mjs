@@ -379,3 +379,88 @@ test('R6: sucesso, corpo e o mesmo código fora de src/http/routes/ não são ac
   // E o teste de rota em routes/ também é rota: vale a regra.
   assert.ok((await regras('api', 'src/http/routes/zz.test.ts', rota(R6_ACUSA['literal 400+']))).includes(R6))
 })
+
+const R8 = 'balcao/r8-sem-assercao-que-burla-o-tipo'
+
+// Spec 23, requisito 3: cada forma que cala o compilador.
+const R8_ACUSA = {
+  'as never': 'export const a = 1 as never',
+  'as never em argumento': 'declare function f(x: string): void\nf(1 as never)',
+  'as (never) com parênteses no tipo': 'export const a = 1 as (never)',
+  '<never>x': 'export const a = <never>1',
+  'as unknown as T': 'export const a = 1 as unknown as string',
+  '(x as unknown) as T': 'export const a = (1 as unknown) as string',
+  '<T><unknown>x': 'export const a = <string><unknown>1',
+  '<T>(x as unknown)': 'export const a = <string>(1 as unknown)',
+  '(<unknown>x) as T': 'export const a = (<unknown>1) as string',
+  'satisfies no meio': 'export const a = ((1 as unknown) satisfies unknown) as string',
+  'não nulo no meio': 'export const a = (1 as unknown)! as string',
+  'vírgula no meio': 'declare const b: number\nexport const a = (b, 1 as unknown) as string',
+  'aninhada em parênteses duplos': 'export const a = ((((1 as unknown))) as string)',
+  'objeto falso de teste': 'class S { private x = 1\n  f() { return this.x } }\nexport const s = { f: () => 2 } as unknown as S',
+  'as unknown as never': 'export const a = 1 as unknown as never',
+  'unknown[] por dentro': "export const a = ['x'] as unknown[] as number[]",
+  'Array<unknown> por dentro': "export const a = ['x'] as Array<unknown> as number[]",
+  'ReadonlyArray<unknown> por dentro': "export const a = ['x'] as ReadonlyArray<unknown> as readonly number[]",
+  'readonly unknown[] por dentro': "export const a = ['x'] as readonly unknown[] as readonly number[]",
+  '<T[]><unknown[]>x': "export const a = <number[]><unknown[]>['x']",
+  'never em intersecção': "export const a = 'x' as string & never",
+  'typeof x & never': "const b = 'x'\nexport const a = b as typeof b & never",
+  '<T & never>x': "export const a = <string & never>'x'",
+}
+
+test('R8: cada forma de asserção que burla o compilador é acusada (spec 23, requisito 3)', async () => {
+  assert.equal(REGRAS[R8], 'R8')
+  for (const [forma, codigo] of Object.entries(R8_ACUSA)) {
+    assert.ok((await regras('api', 'src/services/zz.ts', codigo)).includes(R8), `não acusou: ${forma}`)
+  }
+})
+
+test('R8: vale em todo arquivo que o lint cobre, nos dois projetos (código, teste, .tsx, config, prisma/, test/)', async () => {
+  const codigo = R8_ACUSA['as unknown as T']
+  for (const [projeto, arquivo] of [
+    ['api', 'src/services/zz.test.ts'],
+    ['api', 'src/http/routes/zz.ts'],
+    ['api', 'src/config/zz.ts'],
+    ['api', 'src/repositories/zz.ts'],
+    ['api', 'prisma/zz.ts'],
+    ['api', 'test/integration/zz.test.ts'],
+    ['web', 'src/pages/Zz.tsx'],
+    ['web', 'src/api/zz.test.ts'],
+    ['web', 'src/config/zz.ts'],
+    ['web', 'vite.config.ts'],
+  ]) {
+    assert.ok((await regras(projeto, arquivo, codigo)).includes(R8), `não acusou em ${projeto}/${arquivo}`)
+  }
+  assert.ok((await regras('web', 'src/pages/Zz.tsx', 'export const A = () => <b>{1 as never}</b>')).includes(R8), 'as never em JSX')
+})
+
+test('R8: as const, as unknown e as unknown[] sozinhos, never[], as T simples, satisfies, texto e comentário não são acusados; as any fica com G2', async () => {
+  for (const codigo of [
+    "export const a = ['x', 'y'] as const",
+    'export const a = 1 as unknown',
+    'export const a = <unknown>1',
+    "export const a = (JSON.parse('1') as unknown) satisfies unknown",
+    "export const a = 'x' as string",
+    'declare const b: string | number\nexport const a = b as string',
+    'export const a = (1 as number) as number',
+    'export const a = [] as never[]',
+    'export const a = [] as Array<never>',
+    "export const a = ['x'] as unknown[]",
+    "export const a = ['x'] as readonly unknown[]",
+    "export const a = (['x'] as string[]) as readonly string[]",
+    "export const a = 'x' as string & { marca: 1 }",
+    'export const a: Record<string, never> = {}',
+    'export const a = { x: 1 } satisfies { x: number }',
+    "export const a = 'x as never e y as unknown as T'",
+    'export const a = `<never>x`',
+    '// x as never\n/* y as unknown as T */\nexport const a = 1',
+    'export function f(x: unknown): x is never { return false }',
+    'export type T = unknown extends never ? 1 : 2',
+  ]) {
+    assert.ok(!(await regras('api', 'src/services/zz.ts', codigo)).includes(R8), `acusou: ${codigo}`)
+  }
+  const comAny = await regras('api', 'src/services/zz.ts', 'export const a = 1 as any')
+  assert.ok(!comAny.includes(R8) && comAny.includes('@typescript-eslint/no-explicit-any'), '`as any` é G2, não R8')
+  assert.equal(REGRAS['@typescript-eslint/no-explicit-any'], 'G2')
+})

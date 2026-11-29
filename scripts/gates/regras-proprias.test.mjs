@@ -1,6 +1,6 @@
 // Testes das regras próprias que não são de lint: os verificadores R3 (supressao.mjs), R4
 // (agents-md.mjs) e R7 (incidentes.mjs) em repositórios Git temporários, os padrões da R5 no
-// dependency-cruiser, os exemplos de gates/violacoes/ e o scripts/violacao.sh. As regras R1, R2 e R6
+// dependency-cruiser, os exemplos de gates/violacoes/ e o scripts/violacao.sh. As regras R1, R2, R6 e R8
 // (lint) estão em plugin-eslint.test.mjs. Todo Git daqui roda sem as variáveis GIT_* herdadas
 // (ambienteSemGit): dentro de um hook, GIT_DIR/GIT_INDEX_FILE apontariam para o repositório de fora.
 // Rodar: node --test scripts/gates/*.test.mjs
@@ -645,7 +645,7 @@ function modelos(pasta) {
 // Só o exemplo da R7 acrescenta a um arquivo versionado: a regra é sobre docs/incidentes.md, que já existe.
 const ACRESCENTAM = { R7: ['docs/incidentes.md'] }
 
-test('exemplos: um por regra própria (R1 a R7), no formato do kit, arquivo novo (ou acréscimo, só na R7), citando o destino', () => {
+test('exemplos: um por regra própria (R1 a R8), no formato do kit, arquivo novo (ou acréscimo, só na R7), citando o destino', () => {
   const regras = []
   for (const nome of fs.readdirSync(EXEMPLOS).sort()) {
     const pasta = path.join(EXEMPLOS, nome)
@@ -663,7 +663,7 @@ test('exemplos: um por regra própria (R1 a R7), no formato do kit, arquivo novo
     for (const d of novos) assert.ok(!fs.existsSync(path.join(RAIZ, d)), `${nome}: ${d} já existe (o exemplo tem de criar arquivo novo)`)
     for (const d of acrescidos) assert.ok(fs.statSync(path.join(RAIZ, d)).isFile(), `${nome}: ${d} tem de existir para receber o acréscimo`)
   }
-  assert.deepEqual(regras, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'])
+  assert.deepEqual(regras, ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'])
 })
 
 test('exemplo da R7: o acréscimo deixa o registro real com R7, sem precisar do histórico, e com o histórico também', () => {
@@ -749,9 +749,9 @@ test('violacao.sh: sem argumentos e --help mostram o uso e os exemplos; ID e aç
   assert.match(ajuda.stdout, /uso: \.\/scripts\/violacao\.sh <ID> aplicar\|desfazer/)
   assert.match(ajuda.stdout, /R9 {2}R9-teste {2}-> cria api\/novo\/fundo\/x\.ts/)
   assert.equal(rodar().status, 2)
-  const desconhecido = rodar('R8', 'aplicar')
+  const desconhecido = rodar('R98', 'aplicar')
   assert.equal(desconhecido.status, 2)
-  assert.match(desconhecido.stderr, /não há exemplo de violação para a regra "R8"/)
+  assert.match(desconhecido.stderr, /não há exemplo de violação para a regra "R98"/)
   assert.match(desconhecido.stderr, /R9-teste/)
   assert.equal(rodar('R9', 'plantar').status, 2)
   assert.equal(rodar('R9').status, 2)
@@ -761,8 +761,8 @@ test('violacao.sh: sem argumentos e --help mostram o uso e os exemplos; ID e aç
 function copiaComAcrescimo(t) {
   const { dir, rodar } = copiaComExemplo(t)
   escrever(dir, {
-    'gates/violacoes/R8-acrescimo/manifesto': 'regra=R8\ncita=docs/registro.md\n',
-    'gates/violacoes/R8-acrescimo/arquivos/docs/registro.md.acrescimo': '\n### I-99 · exemplo\n',
+    'gates/violacoes/R98-acrescimo/manifesto': 'regra=R98\ncita=docs/registro.md\n',
+    'gates/violacoes/R98-acrescimo/arquivos/docs/registro.md.acrescimo': '\n### I-99 · exemplo\n',
     'docs/registro.md': '# Registro\n\nlinha sem quebra no fim',
   })
   return { dir, rodar, registro: path.join(dir, 'docs/registro.md') }
@@ -771,26 +771,26 @@ function copiaComAcrescimo(t) {
 test('violacao.sh: acréscimo vai para o fim do arquivo; aplicar de novo recusa; desfazer devolve os bytes de antes', (t) => {
   const { rodar, registro } = copiaComAcrescimo(t)
   const antes = fs.readFileSync(registro, 'utf8')
-  let r = rodar('R8', 'aplicar')
+  let r = rodar('R98', 'aplicar')
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /acrescentado ao fim de docs\/registro\.md/)
   assert.equal(fs.readFileSync(registro, 'utf8'), `${antes}\n### I-99 · exemplo\n`)
-  r = rodar('R8', 'aplicar')
+  r = rodar('R98', 'aplicar')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /já termina com o acréscimo/)
-  r = rodar('R8', 'desfazer')
+  r = rodar('R98', 'desfazer')
   assert.equal(r.status, 0, r.stderr)
   assert.equal(fs.readFileSync(registro, 'utf8'), antes)
-  assert.match(rodar('R8', 'desfazer').stdout, /nada a desfazer/)
-  assert.match(rodar('--help').stdout, /R8 {2}R8-acrescimo {2}-> acrescenta ao fim de docs\/registro\.md/)
+  assert.match(rodar('R98', 'desfazer').stdout, /nada a desfazer/)
+  assert.match(rodar('--help').stdout, /R98 {2}R98-acrescimo {2}-> acrescenta ao fim de docs\/registro\.md/)
 })
 
 test('violacao.sh: aplicar recusa se o trecho do exemplo já está no meio do arquivo', (t) => {
   const { rodar, registro } = copiaComAcrescimo(t)
-  assert.equal(rodar('R8', 'aplicar').status, 0)
+  assert.equal(rodar('R98', 'aplicar').status, 0)
   fs.appendFileSync(registro, 'escrito depois\n')
   const depois = fs.readFileSync(registro, 'utf8')
-  const r = rodar('R8', 'aplicar')
+  const r = rodar('R98', 'aplicar')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /já contém o trecho do exemplo .* retire-o à mão/)
   assert.equal(fs.readFileSync(registro, 'utf8'), depois)
@@ -798,15 +798,15 @@ test('violacao.sh: aplicar recusa se o trecho do exemplo já está no meio do ar
 
 test('violacao.sh: acréscimo editado depois não é cortado; arquivo inexistente recusa o aplicar', (t) => {
   const { rodar, registro } = copiaComAcrescimo(t)
-  assert.equal(rodar('R8', 'aplicar').status, 0)
+  assert.equal(rodar('R98', 'aplicar').status, 0)
   fs.appendFileSync(registro, 'mais uma linha\n')
   const depois = fs.readFileSync(registro, 'utf8')
-  const r = rodar('R8', 'desfazer')
+  const r = rodar('R98', 'desfazer')
   assert.equal(r.status, 1)
   assert.match(r.stderr, /mantido docs\/registro\.md: o acréscimo do exemplo não está mais no fim/)
   assert.equal(fs.readFileSync(registro, 'utf8'), depois)
   fs.rmSync(registro)
-  const recusa = rodar('R8', 'aplicar')
+  const recusa = rodar('R98', 'aplicar')
   assert.equal(recusa.status, 1)
   assert.match(recusa.stderr, /recusado: docs\/registro\.md não existe/)
   assert.ok(!fs.existsSync(registro))

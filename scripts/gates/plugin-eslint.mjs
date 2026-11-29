@@ -58,6 +58,17 @@
 // handler tirado de objeto ou de outro arquivo sem a anotação, objeto guardado em lista/propriedade/
 // retorno, resto e `arguments`, manipulação por reflexão (`Object.assign`, `Reflect`), pelo socket ou
 // por `req.res`. Ligada só em src/http/routes/.
+//
+// r8-sem-assercao-que-burla-o-tipo (R8, spec 23): asserção de tipo que o compilador não confere.
+// Acusa a asserção (`x as T` ou `<T>x`) para `never` (o tipo que cabe em todo lugar), também em
+// intersecção (`x as T & never`), e a dupla asserção por `unknown` (`x as unknown as T`,
+// `<T><unknown>x`) ou por lista de `unknown` (`unknown[]`, `readonly unknown[]`, `Array<unknown>`,
+// `ReadonlyArray<unknown>`), com a de dentro achada através de `satisfies`, `!` e vírgula
+// (`((x as unknown) satisfies unknown)! as T`). Não acusa `as unknown` ou `as unknown[]` sozinhos,
+// `never[]`, `as const`, `as T` simples (o compilador confere a compatibilidade) nem `as any`, que
+// já é G2 (no-explicit-any). Fica fora (docs/gates.md#r8): alias de `never`/`unknown`, valor `unknown`
+// guardado antes da segunda asserção, função genérica que devolve `T` de `unknown`, `JSON.parse`,
+// `Object.assign`, `{} as T`. Ligada em todo arquivo de api/ e web/ que o lint cobre.
 
 import { METHODS } from 'node:http'
 
@@ -499,6 +510,55 @@ const r6 = {
   },
 }
 
+const ASSERCOES = new Set(['TSAsExpression', 'TSTypeAssertion'])
+
+// A asserção logo abaixo desta, pulando o que não muda o tipo afirmado (`satisfies`, `!`, `(a, b)`).
+function assercaoDeDentro(no) {
+  let n = no.expression
+  for (;;) {
+    if (n.type === 'TSSatisfiesExpression' || n.type === 'TSNonNullExpression') n = n.expression
+    else if (n.type === 'SequenceExpression') n = n.expressions.at(-1)
+    else return ASSERCOES.has(n.type) ? n : null
+  }
+}
+
+const eUnknown = (t) => t?.type === 'TSUnknownKeyword'
+const LISTAS = new Set(['Array', 'ReadonlyArray'])
+
+// `unknown` ou lista de `unknown`: o tipo que aceita tudo, direto ou um nível dentro de lista.
+function tipoQueAceitaTudo(t) {
+  if (eUnknown(t)) return true
+  if (t.type === 'TSTypeOperator' && t.operator === 'readonly') return tipoQueAceitaTudo(t.typeAnnotation)
+  if (t.type === 'TSArrayType') return eUnknown(t.elementType)
+  if (t.type === 'TSTypeReference' && t.typeName.type === 'Identifier' && LISTAS.has(t.typeName.name)) {
+    return eUnknown(t.typeArguments?.params[0])
+  }
+  return false
+}
+
+// `never` sozinho ou como parte de uma intersecção (`T & never` é `never`).
+const eNever = (t) => t.type === 'TSNeverKeyword' || (t.type === 'TSIntersectionType' && t.types.some(eNever))
+
+const r8 = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'R8: sem asserção que burla o compilador (`as never`, `as unknown as T`)' },
+    schema: [],
+    messages: {
+      never: 'R8: asserção para `never` cala o compilador. Dê ao valor o tipo de verdade (em teste, monte o objeto completo ou declare o tipo parcial que o código recebe).',
+      dupla: 'R8: dupla asserção por `unknown` cala o compilador. Dê ao valor o tipo de verdade (em teste, monte o objeto completo ou declare o tipo parcial que o código recebe).',
+    },
+  },
+  create(context) {
+    const conferir = (no) => {
+      if (eNever(no.typeAnnotation)) return context.report({ node: no, messageId: 'never' })
+      const dentro = assercaoDeDentro(no)
+      if (dentro && tipoQueAceitaTudo(dentro.typeAnnotation)) context.report({ node: no, messageId: 'dupla' })
+    }
+    return { TSAsExpression: conferir, TSTypeAssertion: conferir }
+  },
+}
+
 export default {
   meta: { name: 'eslint-plugin-balcao' },
   rules: {
@@ -508,5 +568,6 @@ export default {
     'r1-sem-endereco-fixo': r1,
     'r2-prisma-client-so-em-repositorios': r2,
     'r6-erro-em-rota-so-por-domain-error': r6,
+    'r8-sem-assercao-que-burla-o-tipo': r8,
   },
 }

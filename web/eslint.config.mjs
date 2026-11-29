@@ -1,5 +1,5 @@
-// Lint do front (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e as regras próprias de G5
-// e G10 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
+// Lint do front (gate G2, a parte de G1 que o tsc não vê: diretivas @ts-*, e as regras próprias de G5,
+// G10, R1 e R8 do plugin local scripts/gates/plugin-eslint.mjs). Nada de estilo.
 // Sem informação de tipos: as regras são sintáticas, e o lint fica rápido.
 // Cobre a pasta inteira (src/, vite.config.ts e esta config); nenhum arquivo de src/ é ignorado
 // (scripts/gates confere: arquivo de src/ fora do lint vira G2).
@@ -47,9 +47,11 @@ export default [
   {
     // G10: as tags JSDoc public, beta e alias fazem o knip ignorar export sem uso; proibidas em todo
     // arquivo.
+    // R8: asserção que burla o compilador (`as never`, `as unknown as T`); proibida em todo arquivo,
+    // teste inclusive.
     files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     plugins: { balcao },
-    rules: { 'balcao/g10-sem-tag-que-esconde-export': 'error' },
+    rules: { 'balcao/g10-sem-tag-que-esconde-export': 'error', 'balcao/r8-sem-assercao-que-burla-o-tipo': 'error' },
   },
   {
     // G5: o ambiente (`import.meta`) só é lido em src/config/; o resto importa a config pronta.

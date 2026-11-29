@@ -5,7 +5,8 @@ violação. Achou `G6 api/src/services/x.ts` na saída? Clique no ID na tabela a
 que a regra exige, por quê, com que ferramenta, o que pega, o que fica de fora por decisão e como
 reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arquitetura.md),
 [08](specs/08-gates-codigo-morto.md), [09](specs/09-regras-proprias.md),
-[18](specs/18-regra-r6-erro-em-rota.md) e [19](specs/19-regra-r7-registro-de-incidentes.md).
+[18](specs/18-regra-r6-erro-em-rota.md), [19](specs/19-regra-r7-registro-de-incidentes.md) e
+[23](specs/23-regra-r8-assercao-que-burla-o-tipo.md).
 
 | ID | Invariante | Ferramenta | Configuração |
 |---|---|---|---|
@@ -26,6 +27,7 @@ reproduzir. Specs: [06](specs/06-gates-orquestrador.md), [07](specs/07-gates-arq
 | [R5](#r5) | Fronteiras da composição: integração, cliente Prisma e express | dependency-cruiser | `api/.dependency-cruiser.cjs` |
 | [R6](#r6) | Rota não monta resposta de erro: erro sai por `DomainError` | ESLint (regra própria) | `scripts/gates/plugin-eslint.mjs` |
 | [R7](#r7) | Registro de incidentes conferido com o histórico do Git | verificador Node | `scripts/gates/incidentes.mjs` |
+| [R8](#r8) | Sem asserção que burla o compilador (`as never`, `as unknown as T`) | ESLint (regra própria) | `scripts/gates/plugin-eslint.mjs` |
 
 O mapa regra da ferramenta → ID é explícito: `scripts/gates/regras-eslint.mjs` (ESLint) e
 `scripts/gates/regras-depcruise.mjs` (dependency-cruiser, nome da regra começando pelo ID). Uma regra
@@ -55,7 +57,7 @@ violação.
 
 ## Como ler a saída
 
-1. A lista das verificações, cada uma com os IDs que guarda (`eslint-api (G1, G2, G5, G6, G10, R1, R2, R6)`).
+1. A lista das verificações, cada uma com os IDs que guarda (`eslint-api (G1, G2, G5, G6, G10, R1, R2, R6, R8)`).
 2. Para cada verificação com problema, um bloco `--- <verificação> (IDs): N ocorrência(s)` com uma
    linha por ocorrência: `<ID> <arquivo>  <linha>:<coluna> <regra da ferramenta> <mensagem>`. É aqui
    que está o que corrigir.
@@ -80,7 +82,7 @@ caminho). Pastas com mais de 1 h são apagadas na execução seguinte; duas exec
 mesma cópia não se atropelam. `.balcao/` é ignorada pelo Git.
 
 **Modo rápido.** `--rapido` roda as verificações marcadas com `rapido: true`: os `tsc` e os
-ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1, R2 e R6, esses IDs aparecem no rápido;
+ESLint. Como o lint também guarda G5, G6 (parte), G10 (tag), R1, R2, R6 e R8, esses IDs aparecem no rápido;
 G3, G4, G7, G8, G9, o resto de G10, R3, R4, R5 e R7 só no completo. O rápido é definido por verificação,
 não por ID.
 
@@ -89,7 +91,7 @@ não por ID.
 Spec [11](specs/11-hook-pre-commit.md). `.githooks/pre-commit` roda `./scripts/gates.sh --rapido` na
 raiz da worktree do commit e bloqueia o commit quando ele sai com código diferente de 0: G1, tipos
 (`tsc`), e G2, lint (ESLint), em `api/` e `web/`, mais o que o mesmo lint acusa (G5, G6, G10 de tag,
-R1, R2, R6). Leva poucos segundos com `node_modules` instalado; não sobe ambiente, não usa banco e não pega
+R1, R2, R6, R8). Leva poucos segundos com `node_modules` instalado; não sobe ambiente, não usa banco e não pega
 a trava da cópia, então funciona com a cópia derrubada. Commit aceito mostra
 `pre-commit: tipos e lint ok (N s) · gates completos: ./scripts/gates.sh`; bloqueado, a saída normal
 dos gates (detalhe, lista `<ID> <arquivo>`, resumo) e as linhas do hook: que o commit não foi feito e
@@ -376,7 +378,7 @@ e dependency-cruiser).
 
 ## Exemplos
 
-As regras próprias (R1 a R7) protegem o que foi descoberto no Balcão e que as dez invariantes não
+As regras próprias (R1 a R8) protegem o que foi descoberto no Balcão e que as dez invariantes não
 cobrem. Cada uma tem um exemplo de violação versionado em `gates/violacoes/`, no formato do
 `kit-gates/` (pasta com `manifesto` e `arquivos/<caminho>.modelo`; o `.modelo` impede que qualquer
 ferramenta o analise). Todo exemplo cria arquivo novo, nunca edita arquivo versionado, com uma
@@ -394,9 +396,9 @@ commit; rode `./scripts/violacao.sh R7 desfazer` antes de commitar.
 ./scripts/violacao.sh R1 desfazer       # remove o que o exemplo criou; git status volta ao que era
 ```
 
-- Junto da linha da regra aplicada podem sair outras do mesmo arquivo: `G10` (todo exemplo de código é
-  um arquivo novo sem uso) e, no exemplo da R3, `G1` (a diretiva `@ts-ignore`). A linha que importa é
-  a da regra aplicada.
+- Junto da linha da regra aplicada podem sair outras do mesmo arquivo: `G10` (exemplo de código que é
+  arquivo novo sem uso; o da R8 é um teste, entrada do knip, e sai sozinho) e, no exemplo da R3, `G1`
+  (a diretiva `@ts-ignore`). A linha que importa é a da regra aplicada.
 - Aplique um exemplo por vez e não rode dois `violacao.sh` ao mesmo tempo na mesma cópia: o script não
   tem trava.
 - O `desfazer` só apaga arquivo idêntico ao modelo e só as pastas que o `aplicar` criou (anotadas em
@@ -651,6 +653,46 @@ commit; rode `./scripts/violacao.sh R7 desfazer` antes de commitar.
   `R7 docs/incidentes.md` (dois motivos no detalhe; em clone raso, só o da tabela); depois
   `./scripts/violacao.sh R7 desfazer`.
 
+## R8
+
+**Sem asserção que burla o compilador.**
+
+- **Invariante:** em `api/` e `web/` (todo arquivo que o lint cobre, testes inclusive), nenhuma
+  asserção de tipo para `never` (`x as never`, `<never>x`) e nenhuma dupla asserção por `unknown`
+  (`x as unknown as T`, `<T><unknown>x`), inclusive com parênteses, `satisfies`, `!` ou vírgula entre
+  as duas (`((x as unknown) satisfies unknown)! as T`).
+- **Motivação:** as duas formas afirmam um tipo que o compilador não confere: `never` cabe em qualquer
+  lugar, e `unknown` aceita tudo e se converte em tudo. Um falso de teste montado assim continua
+  compilando quando a assinatura real muda, e o teste passa a mentir. O registro de incidentes
+  (`as never` em teste, tarefa 10) apontava a falta desta barreira. O legado tinha cinco casos, todos
+  em teste da API, corrigidos sem asserção: serviço real sobre repositório falso completo
+  (`attachment-service.test.ts`, `suggestion-service.test.ts`, `http/middlewares/auth.test.ts`),
+  subclasse do serviço (`http/routes/health.test.ts`) e app Express de verdade
+  (`http/errors.test.ts`).
+- **Ferramenta:** regra `balcao/r8-sem-assercao-que-burla-o-tipo` do plugin local, ligada em todo
+  arquivo em `api/eslint.config.mjs` e `web/eslint.config.mjs`; entra no `--rapido` e no hook.
+  Sintática: olha o tipo escrito na asserção, sem informação de tipos.
+- **Pega:** `as never` e `<never>x` em qualquer posição (inclusive `as unknown as never`, em JSX e em
+  intersecção, `x as T & never`); a asserção cuja expressão, pulando `satisfies`, `!` e vírgula, é
+  outra asserção para `unknown` ou lista de `unknown` (`unknown[]`, `readonly unknown[]`,
+  `Array<unknown>`, `ReadonlyArray<unknown>`): `[x] as unknown[] as string[]`.
+- **Não acusa:** `as unknown` e `as unknown[]` sozinhos (estreitar depois com checagem é o uso certo), `as const`,
+  `as T` simples (o compilador confere a compatibilidade nos dois sentidos), `satisfies`, `never[]` e
+  `Array<never>`, `Record<string, never>`, texto e comentário. `as any` (e `as any as T`) é [G2](#g2), pelo
+  `no-explicit-any`: a R8 não duplica.
+- **Fica de fora, por decisão:** o que exige seguir tipos ou valores, que a regra sintática não vê:
+  alias de `never`/`unknown` (`type Nada = never; x as Nada`); valor `unknown` guardado antes da
+  segunda asserção (`const u: unknown = x; u as T`); função genérica que devolve `T` a partir de
+  `unknown` (`function forcar<T>(x: unknown): T`); `JSON.parse` (devolve `any`) e `Object.assign`
+  tipados à vontade; `{} as Servico` (asserção simples a partir de um tipo mais largo, que o compilador
+  aceita e que os testes usam para dependência que o caso não alcança); dupla asserção por outro tipo
+  largo (`as object as T`, `as {} as T`) ou por `unknown` mais fundo que um nível de lista
+  (`as Record<string, unknown> as T`, `as unknown[][] as T`); `never` dentro de união ou de outro tipo.
+- **Reproduzir:** `./scripts/violacao.sh R8 aplicar` cria
+  `api/src/services/falso-que-cala-o-tipo.test.ts` (um teste com um `TicketService` falso de um
+  método só, passado por `as unknown as`) → `R8 api/src/services/falso-que-cala-o-tipo.test.ts`
+  (sozinha: o teste passa e é entrada do knip); depois `./scripts/violacao.sh R8 desfazer`.
+
 ## Como acrescentar uma regra
 
 1. Escolha a ferramenta. Se é sobre imports, uma regra no `.dependency-cruiser.cjs` do projeto, com
@@ -679,7 +721,7 @@ node --test scripts/lib/*.test.mjs scripts/gates/*.test.mjs
 
 `scripts/gates/coletores.test.mjs` cobre coletores e executor com saídas reais gravadas em
 `scripts/gates/fixtures/`; `scripts/gates/plugin-eslint.test.mjs`, as regras de lint próprias (G5, G6,
-G10, R1, R2, R6) pela config real de cada projeto; `scripts/gates/regras-proprias.test.mjs`, os
+G10, R1, R2, R6, R8) pela config real de cada projeto; `scripts/gates/regras-proprias.test.mjs`, os
 verificadores R3, R4 e R7 em repositórios Git temporários (a R7 também em clone raso, em worktree e
 com `GIT_DIR` herdado de outro repositório), os pares de import da R5, os exemplos de violação e o
 `scripts/violacao.sh`. No Node 22, `node --test <pasta>` não aceita pasta: passe os

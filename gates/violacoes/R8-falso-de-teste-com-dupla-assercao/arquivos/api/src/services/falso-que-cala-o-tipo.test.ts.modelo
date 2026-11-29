@@ -1,0 +1,12 @@
+// R8: o falso do serviço só tem o método que o teste usa, e a dupla asserção por `unknown` cala o
+// compilador. Se a assinatura de getById mudar, o teste continua compilando e passa a mentir.
+import { describe, expect, it } from 'vitest'
+import { TicketService } from './ticket-service'
+
+const chamados = { getById: async () => ({ id: 't1' }) } as unknown as TicketService
+
+describe('falso que cala o tipo', () => {
+  it('compila sem que o compilador confira nada', async () => {
+    expect((await chamados.getById({ id: 'c1', role: 'customer' }, 't1')).id).toBe('t1')
+  })
+})

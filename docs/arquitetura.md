@@ -104,7 +104,9 @@ Depois de cada passo, `./scripts/gates.sh`. Arquivo novo que ninguém importa sa
 2. Erros de regra: `throw new DomainError('<código>', '<mensagem em português>')`.
 3. Teste unitário ao lado, `api/src/services/<nome>-service.test.ts`, com repositórios falsos (veja
    `api/src/services/ticket-service.test.ts`). Os testes `api/src/**/*.test.ts` rodam no gate G3 e não
-   usam banco.
+   usam banco. O falso tem o tipo de verdade: implementa a interface inteira (método que o caso não
+   alcança pode rejeitar), ou é o serviço real sobre um repositório falso, ou uma subclasse; nunca
+   `as unknown as` nem `as never`, que a [R8](gates.md#r8) barra.
 4. Instancie na composição (`createApiServices` em `api/src/composition.ts`) e devolva-o ali; quem usa
    recebe por `deps`.
 

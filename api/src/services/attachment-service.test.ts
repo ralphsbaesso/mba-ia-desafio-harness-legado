@@ -2,18 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { AttachmentService, UploadedFile } from './attachment-service'
 import { TicketService } from './ticket-service'
 import { NewAttachment } from '../repositories/attachment-repository'
-import { DomainError } from '../domain/errors'
-import { CurrentUser } from '../domain/ticket'
+import { TicketRepository } from '../repositories/ticket-repository'
+import { CurrentUser, Ticket } from '../domain/ticket'
 
-function fakeTicketService(ticket: { id: string; customerId: string }) {
-  return {
-    getById: async (user: CurrentUser, id: string) => {
-      if (id !== ticket.id || (user.role === 'customer' && user.id !== ticket.customerId)) {
-        throw new DomainError('not_found', 'Chamado não encontrado')
-      }
-      return ticket
-    },
-  } as unknown as TicketService
+const naoUsado = () => Promise.reject(new Error('não usado neste teste'))
+
+// O TicketService real (é ele que esconde o chamado de outro cliente) sobre um repositório falso
+// que só conhece o chamado dado.
+function fakeTicketService(ticket: Ticket) {
+  const tickets: TicketRepository = {
+    findById: async (id) => (id === ticket.id ? ticket : null),
+    create: naoUsado,
+    findByIdWithDetails: naoUsado,
+    list: naoUsado,
+    update: naoUsado,
+    findPendingTriage: naoUsado,
+  }
+  return new TicketService(tickets, { create: naoUsado })
 }
 
 const fakeAttachments = {
@@ -21,7 +26,19 @@ const fakeAttachments = {
   findById: async () => null,
 }
 
-const ticket = { id: 't1', customerId: 'c1' }
+const ticket: Ticket = {
+  id: 't1',
+  title: 'Fatura',
+  description: 'Veio em dobro',
+  status: 'open',
+  category: null,
+  priority: null,
+  triageStatus: 'done',
+  customerId: 'c1',
+  assigneeId: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+}
 
 const customer: CurrentUser = { id: 'c1', role: 'customer' }
 

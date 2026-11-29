@@ -1,20 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import { SuggestionService } from './suggestion-service'
 import { TicketService } from './ticket-service'
-import { DomainError } from '../domain/errors'
-import { CurrentUser } from '../domain/ticket'
+import { TicketRepository } from '../repositories/ticket-repository'
+import { CurrentUser, Ticket } from '../domain/ticket'
 
-const ticket = { id: 't1', customerId: 'c1', title: 'Fatura', description: 'Veio em dobro' }
+const ticket: Ticket = {
+  id: 't1',
+  title: 'Fatura',
+  description: 'Veio em dobro',
+  status: 'open',
+  category: null,
+  priority: null,
+  triageStatus: 'done',
+  customerId: 'c1',
+  assigneeId: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+}
+
+const naoUsado = () => Promise.reject(new Error('não usado neste teste'))
 
 function setup(customer: { name: string } | null) {
   const calls = { getById: 0, generate: [] as unknown[] }
-  const tickets = {
-    getById: async (_user: CurrentUser, id: string) => {
+  // O TicketService real sobre um repositório falso que só conhece `ticket` e conta as buscas.
+  const repositorio: TicketRepository = {
+    findById: async (id) => {
       calls.getById++
-      if (id !== ticket.id) throw new DomainError('not_found', 'Chamado não encontrado')
-      return ticket
+      return id === ticket.id ? ticket : null
     },
-  } as unknown as TicketService
+    create: naoUsado,
+    findByIdWithDetails: naoUsado,
+    list: naoUsado,
+    update: naoUsado,
+    findPendingTriage: naoUsado,
+  }
+  const tickets = new TicketService(repositorio, { create: naoUsado })
   const service = new SuggestionService(tickets, { findById: async () => customer }, async (input) => {
     calls.generate.push(input)
     return `sugestão para ${input.customerName}`

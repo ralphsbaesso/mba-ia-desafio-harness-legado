@@ -28,6 +28,7 @@
 | [specs/20-autenticacao-claims-e-usuario.md](specs/20-autenticacao-claims-e-usuario.md) | `requireAuth` confere claims e existência do usuário |
 | [specs/21-teste-de-contrato-do-front.md](specs/21-teste-de-contrato-do-front.md) | Tipos do front conferidos contra as respostas da API |
 | [specs/22-revalidacao-e-publicacao.md](specs/22-revalidacao-e-publicacao.md) | Cenários pendentes, pontos em aberto decididos e envio ao fork |
+| [specs/23-regra-r8-assercao-que-burla-o-tipo.md](specs/23-regra-r8-assercao-que-burla-o-tipo.md) | Regra R8: sem asserção que burla o compilador (`as never`, `as unknown as T`) |
 
 ## Documentos de trabalho
 
@@ -35,7 +36,7 @@
 |---|---|
 | [ambiente.md](ambiente.md) | Subida e derrubada, isolamento por cópia, `.balcao/`, variáveis de ambiente, duas cópias, caixa-preta, teste de contrato do front e testes, solução de problemas |
 | [arquitetura.md](arquitetura.md) | Camadas da API e do front, sentido das dependências, onde entra cada tipo de código novo, erros de domínio → HTTP, worker, decisões |
-| [gates.md](gates.md) | Regras G1 a G10 e R1 a R7: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
+| [gates.md](gates.md) | Regras G1 a G10 e R1 a R8: invariante, motivação, ferramenta, alcance, como reproduzir e como ler a saída; hook de pre-commit |
 | [incidentes.md](incidentes.md) | Erros reais dos agentes, a mudança no harness que barra cada um e o hash do commit dela |
 | [pontos-em-aberto.md](pontos-em-aberto.md) | Pendências de decisão (nenhuma em 2026-11-28), os limites que o dono aceitou e o que mudou na API |
 | [linha-de-base.md](linha-de-base.md) | Resultado da caixa-preta e dores do legado subido pelo README antigo (2026-11-27) |
@@ -81,5 +82,8 @@ Derivadas das specs, executadas pelo protocolo [tasks/PROTOCOLO.md](tasks/PROTOC
 | 23 autenticação | Spec 20 |
 | 24 teste de contrato do front | Spec 21 |
 | 25 revalidação e publicação | Spec 22 |
+| 26 regra R8 | Spec 23 |
 
 As specs 16 a 22 vêm das decisões do dono sobre os pontos em aberto (2026-11-28). Execução: 19 → 21 → 22 → 20 → 23 → 24 → 25 (a R7 entra antes do incidente do zsh, que já nasce conferido por ela); uma por vez, porque todas tocam `pontos-em-aberto.md` ou `incidentes.md`.
+
+A spec 23 (tarefa 26) vem da decisão do dono de 2026-11-29: a barreira que o registro de incidentes dizia faltar contra `as never` em teste.
