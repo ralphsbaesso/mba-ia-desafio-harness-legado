@@ -53,6 +53,7 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
 | I-28 | Gates sem conferir o Node, listando violações falsas | gate falso | `37673ba` | `scripts/gates.sh` | barreira nova |
 | I-29 | Aviso de `core.hooksPath` global dizendo "foi trocado" | documento | `37673ba` | `scripts/up.sh` | barreira nova (mensagem, sem teste) |
 | I-30 | Código de saída medido depois de pipe, apesar do aviso da I-23 | processo | `37673ba` | `AGENTS.md` | só aviso |
+| I-31 | Asserção que burla o tipo em teste (`as never`, `as unknown as`) | gate que escapa | `1e12b1a` | `scripts/gates/plugin-eslint.mjs` | barreira nova |
 
 ## Modelo de entrada
 
@@ -422,6 +423,20 @@ preexistente** (o gate já existia e pegou o erro) ou **só aviso** (documento, 
   redirecionar para arquivo antes de ler o `$?`. Só aviso: nada impede a medição errada.
 - **Commit:** `37673ba` · `AGENTS.md`
 
+### I-31 · Asserção que burla o tipo em teste (`as never`, `as unknown as`)
+
+- **O que aconteceu:** na tarefa 10 um agente usou `as never` num teste para passar um falso parcial;
+  nenhum gate acusava asserção que cala o compilador, e o caso ficou só anotado. Ao criar a regra
+  (2026-11-29), havia cinco `as unknown as` em testes da API, pelo mesmo motivo. A revisão de QA da
+  primeira versão da regra ainda apontou duas burlas triviais que ela deixava passar
+  (`as unknown[] as T[]` e `x as T & never`), fechadas antes do commit.
+- **Mudança no harness:** regra R8 no plugin de lint (`scripts/gates/plugin-eslint.mjs`), no modo
+  rápido e no hook: acusa `as never`, `never` em intersecção e a dupla asserção por `unknown`
+  (inclusive lista de `unknown`), com casos em `scripts/gates/plugin-eslint.test.mjs` e exemplo em
+  `gates/violacoes/`. Os cinco testes foram reescritos com objetos completos. Os limites (alias,
+  função genérica que força o tipo, `{} as T`) estão em [gates.md](gates.md#r8).
+- **Commit:** `1e12b1a` · `scripts/gates/plugin-eslint.mjs`
+
 ## Erros observados sem mudança no harness
 
 Material para a reavaliação do dono; nenhum destes tem mudança no harness que impeça a repetição.
@@ -461,8 +476,6 @@ Material para a reavaliação do dono; nenhum destes tem mudança no harness que
   API_URL` sem ambiente no ar saía 1 sem mensagem. O comando passou a explicar o motivo, mas não há
   regra contra citar no `AGENTS.md` um comando que "roda" e engana. Faltaria: a R4 (ou um teste)
   executar os comandos citados.
-- **`as never` em teste** (tarefa 10) para passar tipo parcial: nenhum gate acusa asserção que burla o
-  tipo. Faltaria: regra de lint contra `as never`/`as unknown as`.
 - **`loadConfig()` no topo de módulo** (tarefa 02), contra a spec 02: pego pela revisão de QA, corrigido
   no código. Faltaria: regra que proíba chamar `loadConfig()` fora dos pontos de entrada e da
   composição.
